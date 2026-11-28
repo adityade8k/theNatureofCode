@@ -48,7 +48,7 @@ export function renderScene({
     onSaveThumbnailForNode
   });
 
-  renderWires({ state, layout, wiresEl });
+  renderWires({ state, layout, viewportEl, wiresEl });
   renderTextBoxes({
     textBoxes: state.textBoxes,
     viewportEl,

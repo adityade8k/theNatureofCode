@@ -17,7 +17,10 @@ import {
 } from "./childrenModel.js";
 import { WIRE_CONFIG } from "../config.js";
 
-export function renderWires({ state, layout, wiresEl }) {
+const titleClearance = 2;
+const titleObservers = new WeakMap();
+
+export function renderWires({ state, layout, viewportEl, wiresEl }) {
   const { pos, edges, metrics } = layout;
   const { nodeSize, rowHeight } = metrics;
 
@@ -33,6 +36,11 @@ export function renderWires({ state, layout, wiresEl }) {
   // ------------------------------------------------------------
   // 0) Same-column wires between neighboring tiles
   // ------------------------------------------------------------
+  const headingsByNode = new Map();
+  for (const title of viewportEl.querySelectorAll(".tile-title-label")) {
+    headingsByNode.set(title.closest(".tile-stack").dataset.nodeId, title.parentElement);
+  }
+  const titleWires = new Map();
   for (const [colId, p] of Object.entries(pos)) {
     if (!p) continue;
 
@@ -54,26 +62,28 @@ export function renderWires({ state, layout, wiresEl }) {
 
     for (let i = 0; i < children.length - 1; i++) {
       const y1 = p.yTop + i * rowH + tileSize;
-      // Stop above the next tile's number/title heading rather than
-      // drawing through the label on the way to the tile.
-      const y2 = p.yTop + (i + 1) * rowH - 60;
+      const tileTop = p.yTop + (i + 1) * rowH;
+      const nextId = children[i + 1];
 
-      drawCubicWire({
+      const path = drawCubicWire({
         wiresEl,
         x1: x,
         y1,
         x2: x,
-        y2,
+        y2: tileTop,
         stroke: WIRE_CONFIG.sameColumnStroke,
         width: WIRE_CONFIG.sameColumnStrokeWidth,
         className: "same-column-wire",
         data: {
           "from-id": children[i],
-          "to-id": children[i + 1]
+          "to-id": nextId
         }
       });
+      const heading = headingsByNode.get(nextId);
+      if (heading) titleWires.set(heading, { path, x, y1, tileTop });
     }
   }
+  alignTitleWires(wiresEl, titleWires);
 
   // ------------------------------------------------------------
   // 1) Normal expanded-branch wires (existing behavior)
@@ -208,6 +218,31 @@ export function renderWires({ state, layout, wiresEl }) {
 // Helpers
 // ------------------------------------------------------------
 
+function alignTitleWires(wiresEl, titleWires) {
+  titleObservers.get(wiresEl)?.disconnect();
+  titleObservers.delete(wiresEl);
+  if (!titleWires.size) return;
+
+  function align(headings) {
+    // Read in tile coordinates so camera zoom and pan don't affect the spacing.
+    const offsets = headings.map(heading => heading.offsetTop);
+    headings.forEach((heading, i) => {
+      const { path, x, y1, tileTop } = titleWires.get(heading);
+      const tip = tileTop + offsets[i] - titleClearance;
+      path.setAttribute("d", tip - y1 >= WIRE_CONFIG.arrowMarkerWidth ? `M ${x} ${y1} V ${tip}` : "");
+    });
+  }
+
+  const headings = [...titleWires.keys()];
+  align(headings);
+  if (typeof ResizeObserver === "undefined") return;
+
+  // The mobile viewer first renders the map hidden. Measure again when it opens or a title rewraps.
+  const observer = new ResizeObserver(entries => align(entries.map(entry => entry.target)));
+  for (const heading of headings) observer.observe(heading);
+  titleObservers.set(wiresEl, observer);
+}
+
 function drawCubicWire({
   wiresEl,
   x1,
@@ -242,6 +277,7 @@ function drawCubicWire({
   }
 
   wiresEl.appendChild(path);
+  return path;
 }
 
 function ensureArrowMarker(wiresEl) {
