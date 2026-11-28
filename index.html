@@ -40,7 +40,16 @@
     </script>
   </head>
 
-  <body>
+  <body class="notebook-viewer">
+    <a class="skip-link" href="#mobile-list">Skip to project list</a>
+    <nav id="week-nav" class="week-nav" aria-label="Explore sections"></nav>
+    <div id="canvas-controls" class="canvas-controls" aria-label="Canvas controls"></div>
+    <aside id="help-cue" class="help-cue" aria-label="Map instructions">
+      <button id="help-close" aria-label="Dismiss navigation instructions">×</button>
+      <strong>Explore the map</strong>
+      <span>Drag to pan · Scroll or pinch to zoom</span>
+      <span>Select a tile to open a sketch</span>
+    </aside>
     <div id="canvas" class="canvas">
       <svg id="wires" class="wires"></svg>
 
@@ -49,6 +58,15 @@
         <div id="worldHeader" class="canvas-header"></div>
         <div id="world"></div>
       </div>
+    </div>
+
+    <main id="mobile-list" class="mobile-list" aria-label="Projects by week"></main>
+    <div id="about-overlay" class="about-overlay" hidden>
+      <section class="about-panel" role="dialog" aria-modal="true" aria-labelledby="about-title">
+        <button id="about-close" class="about-close" aria-label="Close About this project">×</button>
+        <h2 id="about-title">About this project</h2>
+        <div id="about-copy"></div>
+      </section>
     </div>
 
     <script type="module" src="/src/main.js"></script>

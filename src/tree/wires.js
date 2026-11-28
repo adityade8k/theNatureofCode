@@ -54,7 +54,9 @@ export function renderWires({ state, layout, wiresEl }) {
 
     for (let i = 0; i < children.length - 1; i++) {
       const y1 = p.yTop + i * rowH + tileSize;
-      const y2 = p.yTop + (i + 1) * rowH;
+      // Stop above the next tile's number/title heading rather than
+      // drawing through the label on the way to the tile.
+      const y2 = p.yTop + (i + 1) * rowH - 60;
 
       drawCubicWire({
         wiresEl,
@@ -199,6 +201,7 @@ export function renderWires({ state, layout, wiresEl }) {
       }
     });
   }
+
 }
 
 // ------------------------------------------------------------

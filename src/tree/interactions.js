@@ -16,10 +16,13 @@ export function attachPanZoom({
   let zoomMin = typeof minZoom === "number" ? minZoom : PAN_ZOOM_CONFIG.minZoom;
   let zoomMax = typeof maxZoom === "number" ? maxZoom : PAN_ZOOM_CONFIG.maxZoom;
 
-  let isDragZooming = false;
-  let dragZoomStart = { x: 0, y: 0, zoom: 1, anchorX: 0, anchorY: 0 };
+  let isDragging = false;
+  let dragStart = { x: 0, y: 0, panX: 0, panY: 0 };
+  const pointers = new Map();
+  let pinchStart = null;
 
   let animRaf = null;
+  const changeListeners = new Set();
 
   function clamp(v, a, b) {
     return Math.max(a, Math.min(b, v));
@@ -33,6 +36,7 @@ export function attachPanZoom({
     const t = `translate(${state.pan.x}px, ${state.pan.y}px) scale(${state.zoom})`;
     viewportEl.style.transform = t;
     wiresEl.style.transform = t;
+    for (const listener of changeListeners) listener({ x: state.pan.x, y: state.pan.y, zoom: state.zoom });
   }
 
   function cancelAnimation() {
@@ -44,7 +48,7 @@ export function attachPanZoom({
 
   function setEnabled(v) {
     enabled = !!v;
-    if (!enabled) isDragZooming = false;
+    if (!enabled) isDragging = false;
   }
 
   // Supports:
@@ -161,46 +165,64 @@ export function attachPanZoom({
     animRaf = requestAnimationFrame(tick);
   }
 
+  function zoomBy(factor, screenX = canvasEl.clientWidth / 2, screenY = canvasEl.clientHeight / 2) {
+    cancelAnimation();
+    zoomAboutPoint(state.zoom * factor, screenX, screenY);
+    applyTransform();
+  }
+
   // -----------------------------
   // Mouse
   // -----------------------------
-  canvasEl.addEventListener("mousedown", (e) => {
+  canvasEl.addEventListener("pointerdown", (e) => {
     if (!enabled) return;
     if (e.button !== 0) return;
     if (e.target.closest("button")) return;
+    if (e.target.closest(".square")) return;
     if (e.target.closest(".text-box")) return;
     if (e.target.closest(".canvas-image")) return;
     if (e.target.closest(".modal, .modal-overlay")) return;
 
-    const { x, y } = getCanvasLocalXY(e.clientX, e.clientY);
-    isDragZooming = true;
-    dragZoomStart = {
+    cancelAnimation();
+    pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    canvasEl.setPointerCapture?.(e.pointerId);
+    isDragging = pointers.size === 1;
+    dragStart = {
       x: e.clientX,
       y: e.clientY,
-      zoom: state.zoom,
-      anchorX: x,
-      anchorY: y
+      panX: state.pan.x,
+      panY: state.pan.y
     };
+    if (pointers.size === 2) pinchStart = getPinchState();
   });
 
-  window.addEventListener("mousemove", (e) => {
+  canvasEl.addEventListener("pointermove", (e) => {
     if (!enabled) return;
-    if (!isDragZooming) return;
-
-    const dy = e.clientY - dragZoomStart.y;
-    const zoomFactor = Math.exp(-dy * 0.006);
-
-    zoomAboutPoint(
-      dragZoomStart.zoom * zoomFactor,
-      dragZoomStart.anchorX,
-      dragZoomStart.anchorY
-    );
+    if (!pointers.has(e.pointerId)) return;
+    pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pointers.size === 2 && pinchStart) {
+      const now = getPinchState();
+      zoomAboutPoint(pinchStart.zoom * now.distance / pinchStart.distance, now.x, now.y);
+    } else if (isDragging) {
+      state.pan.x = dragStart.panX + e.clientX - dragStart.x;
+      state.pan.y = dragStart.panY + e.clientY - dragStart.y;
+    }
     applyTransform();
   });
 
-  window.addEventListener("mouseup", () => {
-    isDragZooming = false;
-  });
+  function endPointer(e) {
+    pointers.delete(e.pointerId);
+    isDragging = false;
+    pinchStart = null;
+  }
+  canvasEl.addEventListener("pointerup", endPointer);
+  canvasEl.addEventListener("pointercancel", endPointer);
+
+  function getPinchState() {
+    const [a, b] = [...pointers.values()];
+    return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2,
+      distance: Math.max(1, Math.hypot(a.x - b.x, a.y - b.y)), zoom: state.zoom };
+  }
 
   canvasEl.addEventListener(
     "wheel",
@@ -208,8 +230,9 @@ export function attachPanZoom({
       if (!enabled) return;
       e.preventDefault();
 
-      state.pan.x -= e.deltaX;
-      state.pan.y -= e.deltaY;
+      cancelAnimation();
+      const local = getCanvasLocalXY(e.clientX, e.clientY);
+      zoomAboutPoint(state.zoom * Math.exp(-e.deltaY * 0.0015), local.x, local.y);
       applyTransform();
     },
     { passive: false }
@@ -225,6 +248,10 @@ export function attachPanZoom({
     setZoomLimits,
     setView,
     setCamera,
-    animateTo
+    animateTo,
+    cancelAnimation,
+    zoomBy,
+    getCamera: () => ({ x: state.pan.x, y: state.pan.y, zoom: state.zoom }),
+    onChange: listener => { changeListeners.add(listener); return () => changeListeners.delete(listener); }
   };
 }

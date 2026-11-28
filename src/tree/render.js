@@ -80,6 +80,14 @@ export function renderForest({
   headerEl.textContent = CANVAS_INTRO_CONFIG.header.text;
   headerTagEl.textContent = CANVAS_INTRO_CONFIG.subheader.text;
   renderLinkedText(introTextEl, CANVAS_INTRO_CONFIG.body.text, CANVAS_INTRO_CONFIG.body.links);
+  if (mode === "viewer") {
+    const about = document.createElement("button");
+    about.type = "button";
+    about.className = "about-trigger";
+    about.textContent = "About this project";
+    about.addEventListener("click", () => window.dispatchEvent(new CustomEvent("open-about")));
+    introTextEl.appendChild(about);
+  }
   
   const tileSerials = createTileSerialMap(state);
 
@@ -182,6 +190,8 @@ function renderColumn({
       if (title) {
         const header = document.createElement("div");
         header.className = "root-title";
+        header.id = `week-heading-${nodeId}`;
+        header.dataset.rootId = nodeId;
 
         if (mode === "editor") {
           const controls = document.createElement("span");
@@ -248,8 +258,12 @@ function renderColumn({
       });
       tile.addEventListener("click", (e) => e.stopPropagation());
     } else {
-      tile = document.createElement("div");
+      tile = document.createElement(mode === "viewer" ? "button" : "div");
       tile.className = "square";
+      if (mode === "viewer") {
+        tile.type = "button";
+        tile.setAttribute("aria-label", `${child.title || child.label || child.id}${child.description ? `. ${child.description}` : ""}. Open sketch`);
+      }
       tile.style.width = `${nodeSize}px`;
       tile.style.height = `${nodeSize}px`;
 
@@ -267,41 +281,26 @@ function renderColumn({
 
       const title = (child.title || "").trim();
       const description = (child.description || "").trim();
-      if (title || description) {
+      if (description) {
         const meta = document.createElement("div");
         meta.className = "tile-hover-meta";
         meta.style.setProperty("--tile-title-window", `${Math.max(20, nodeSize - 16)}px`);
 
-        if (title) {
-          const titleBand = document.createElement("div");
-          titleBand.className = "tile-hover-title-band";
-
-          const titleEl = document.createElement("div");
-          titleEl.className = "tile-hover-title";
-
-          const titleText = document.createElement("span");
-          titleText.className = "tile-hover-title-text";
-          titleText.textContent = title;
-
-          titleEl.appendChild(titleText);
-          titleBand.appendChild(titleEl);
-          meta.appendChild(titleBand);
-        }
-
-        if (description) {
-          const descEl = document.createElement("div");
-          descEl.className = "tile-hover-description";
-          descEl.textContent = description;
-          meta.appendChild(descEl);
-        }
+        const descEl = document.createElement("div");
+        descEl.className = "tile-hover-description";
+        descEl.textContent = description;
+        meta.appendChild(descEl);
 
         tile.appendChild(meta);
       }
 
-      tile.addEventListener("click", (e) => {
-        e.stopPropagation();
-        if (typeof onNodeClick === "function") onNodeClick(childId);
-      });
+      if (mode === "editor") {
+        tile.addEventListener("click", (e) => {
+          e.stopPropagation();
+          if (typeof onNodeClick === "function") onNodeClick(childId);
+        });
+      }
+
     }
 
     const tileStack = document.createElement("div");
@@ -309,17 +308,31 @@ function renderColumn({
     tileStack.dataset.nodeId = childId;
     if (isStar && child.sourceId) tileStack.dataset.sourceId = child.sourceId;
 
+    const displayTitle = isStar
+      ? (state.nodes[child.sourceId]?.title || child.title || "").trim()
+      : (child.title || "").trim();
     const serial = !isStar && TILE_INDEX_CONFIG.show ? tileSerials.get(childId) : "";
+    const heading = document.createElement("div");
+    heading.className = `tile-heading${serial ? " has-serial" : ""}`;
+
     if (serial) {
       const serialEl = document.createElement("div");
       serialEl.className = "tile-serial";
       serialEl.textContent = serial;
-      serialEl.style.setProperty("--tile-index-offset-x", `${TILE_INDEX_CONFIG.offsetX}px`);
       serialEl.style.setProperty("--tile-index-color", TILE_INDEX_CONFIG.color);
       serialEl.style.setProperty("--tile-index-font-size", `${TILE_INDEX_CONFIG.fontSize}px`);
       serialEl.style.setProperty("--tile-index-font-weight", String(TILE_INDEX_CONFIG.fontWeight));
-      tileStack.appendChild(serialEl);
+      heading.appendChild(serialEl);
     }
+
+    if (displayTitle) {
+      const titleLabel = document.createElement("div");
+      titleLabel.className = "tile-title-label";
+      titleLabel.textContent = displayTitle;
+      titleLabel.style.width = `${isStar ? nodeSize * 2 : nodeSize}px`;
+      heading.appendChild(titleLabel);
+    }
+    if (heading.childElementCount) tileStack.appendChild(heading);
 
     tileStack.appendChild(tile);
     row.appendChild(tileStack);
@@ -385,14 +398,15 @@ function renderStarTile({
   onSaveThumbnailForNode
 }) {
   const baseSize = nodeSize * 2;
+  const sourceId = starNode.sourceId;
+  const sourceNode = state.nodes[sourceId];
 
   const wrap = document.createElement("div");
   wrap.className = "square star-square star-square-wrap";
   wrap.style.width = `${baseSize}px`;
   wrap.style.height = `${baseSize}px`;
-
-  const sourceId = starNode.sourceId;
-  const sourceNode = state.nodes[sourceId];
+  wrap.tabIndex = mode === "viewer" ? 0 : -1;
+  wrap.setAttribute("aria-label", `Featured outcome: ${sourceNode?.title || sourceId}`);
 
   // IDLE VIEW: show source thumbnail
   function setThumbBackground(path) {
@@ -613,7 +627,7 @@ function renderStarTile({
   }
 
   // Hover handlers
-  wrap.addEventListener("mouseenter", async () => {
+  const activateFeatured = async () => {
     if (hovering || capturing) return; // Prevent duplicate events
     hovering = true;
     setFeaturedChainFocus(starNode.id);
@@ -625,9 +639,11 @@ function renderStarTile({
     if (!iframe && !capturing) {
       await mountSketchFresh();
     }
-  });
+  };
+  wrap.addEventListener("mouseenter", activateFeatured);
+  wrap.addEventListener("focus", activateFeatured);
 
-  wrap.addEventListener("mouseleave", async () => {
+  const deactivateFeatured = async () => {
     if (!hovering) return; // Prevent duplicate events
     hovering = false;
     setFeaturedChainFocus(null);
@@ -666,7 +682,9 @@ function renderStarTile({
     setThumbBackground(newPath || freshSourceThumb);
 
     capturing = false;
-  });
+  };
+  wrap.addEventListener("mouseleave", deactivateFeatured);
+  wrap.addEventListener("blur", deactivateFeatured);
 
   // Star tiles never open editor/viewer
   wrap.addEventListener("click", (e) => e.stopPropagation());

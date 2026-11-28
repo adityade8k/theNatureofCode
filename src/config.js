@@ -8,9 +8,9 @@ export const CAMERA_CONFIG = {
 
   // Zoom settings
   viewer: {
-    startZoom: 0.4,
-    endZoom: 0.9,
-    introMs: 5000
+    startZoom: 0.82,
+    endZoom: 1.12,
+    introMs: 1800
   },
 
   editor: {
@@ -19,7 +19,7 @@ export const CAMERA_CONFIG = {
 
   // Zoom clamp
   zoomLimits: {
-    min: 0.35,
+    min: 0.04,
     max: 2.5
   }
 };
@@ -52,30 +52,29 @@ export const CANVAS_INTRO_CONFIG = {
   header: {
     text: "the Nature of Code",
     x: -220,
-    y: -380
+    y: -100
   },
   subheader: {
     text: "Aditya De\nITP | NYU\nSpring 2026",
-    x: 1100,
-    y: -290
+    x: -225,
+    y: 135
   },
   body: {
-    text: `This website began as a simple attempt to document my assignments for the Nature of Code class at NYU ITP. As I continued building it, the project gradually evolved into a code-blogging tool: a space where writing, experimentation, iteration, and outcomes could exist together rather than as separate parts of the learning process.\n\nThe idea draws from my own experience teaching a p5.js curriculum and reflecting on how rapidly AI has transformed education. The leap in AI capability between 2023–24 and 2024–25 made me question what we are really teaching when we teach code today, and what we are actually evaluating when we assess assignments. For me, the answer lies in process. I want to see the path a student took to arrive at an outcome: the experiments they tried, the mistakes they made, the iterations they refined, and the logic they developed along the way.\n\nThe structure of this site was also inspired by my collaboration with Adam Kallish, mentor and friend. He is a Professor of Design at the Institute of Design at Illinois Institute of Technology in Chicago and at BITS Design School in Mumbai. His curriculum is focused on design thinking, and I found his pedagogical methods made documentation and outcome feel like a single streamlined process.\n\nScroll to navigate and drag to zoom. Click on any tile to open the editor and interact with the code. I welcome anyone interested to try this editor themselves by cloning the repository, which contains a blank version of the tool.`,
-    links: [
-      {
-        text: "Adam Kallish",
-        href: "https://www.linkedin.com/in/kallish01/"
-      },
-      {
-        text: "repository",
-        href: "https://github.com/adityade8k/BranchNotebook"
-      }
-    ],
+    text: `An interactive archive of my Nature of Code experiments. Each branch documents how a sketch changed through testing, mistakes, and visual exploration.`,
+    links: [],
     x: -225,
-    y: -20,
-    width: 1500
+    y: 256,
+    width: 700
   },
-  treeStartY: 620
+  treeStartY: 200,
+  about: {
+    title: "About this project",
+    text: `This website began as a simple attempt to document my assignments for the Nature of Code class at NYU ITP. It evolved into a code-blogging tool where writing, experimentation, iteration, and outcomes live together.\n\nTeaching p5.js while AI rapidly changed education made me question what we teach and assess when we teach code. For me, the answer lies in process: the experiments, mistakes, refinements, and logic that lead to an outcome.\n\nThe structure was inspired by my collaboration with Adam Kallish, mentor and friend, whose design-thinking pedagogy makes documentation and outcome feel like one continuous process. The repository contains a blank version of this tool for anyone who wants to try it.`,
+    links: [
+      { text: "Adam Kallish", href: "https://www.linkedin.com/in/kallish01/" },
+      { text: "repository", href: "https://github.com/adityade8k/BranchNotebook" }
+    ]
+  }
 };
 
 export const TILE_INDEX_CONFIG = {
@@ -106,7 +105,7 @@ export const TEXT_BOX_CONFIG = {
   height: 96,
   minWidth: 80,
   minHeight: 44,
-  fontSize: 12,
+  fontSize: 14,
   minFontSize: 8,
   maxFontSize: 160,
   saveDebounceMs: 180

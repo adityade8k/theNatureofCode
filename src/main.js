@@ -11,6 +11,8 @@ import { createModalManager } from "./modal/modal.js";
 import { createViewerPanel } from "./modal/viewerPanel.js";
 
 import { CAMERA_CONFIG } from "./config.js";
+import { CANVAS_INTRO_CONFIG } from "./config.js";
+import { createViewerNavigation } from "./viewer/navigation.js";
 
 // DOM
 const canvasEl = document.getElementById("canvas");
@@ -44,13 +46,26 @@ document.body.appendChild(modalRootEl);
 
 // Modal manager
 const modal = createModalManager({ modalRootEl });
+let currentLayout = null;
+
+// One stable click handler survives every world re-render.
+canvasEl.addEventListener("click", (event) => {
+  const tile = event.target.closest(".tile-stack[data-node-id]");
+  if (!tile || !canvasEl.contains(tile)) return;
+  if (!event.target.closest(".square") || event.target.closest(".star-square")) return;
+  event.preventDefault();
+  event.stopPropagation();
+  onNodeClick(tile.dataset.nodeId);
+});
 
 // Boot
 await loadStateFromJson();
 render();
+const viewerNavigation = createViewerNavigation({ state, panzoom, getLayout: () => currentLayout, onOpenNode: onNodeClick });
+setupOverlays();
 
 // Intro animation (viewer only)
-panzoom.setEnabled(false);
+let introActive = true;
 panzoom.setZoomLimits(CAMERA_CONFIG.zoomLimits.min, CAMERA_CONFIG.zoomLimits.max);
 panzoom.setCamera({
   x: CAMERA_CONFIG.pointA.x,
@@ -59,16 +74,26 @@ panzoom.setCamera({
 });
 render();
 
-animateCamera({
+const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const introTarget = {
+  ...CAMERA_CONFIG.pointB,
+  zoom: CAMERA_CONFIG.viewer.endZoom
+};
+const cancelIntro = () => { if (!introActive) return; introActive = false; panzoom.cancelAnimation(); panzoom.setEnabled(true); };
+["pointerdown", "wheel", "touchstart"].forEach(type => canvasEl.addEventListener(type, cancelIntro, { once: true, passive: true }));
+window.addEventListener("keydown", cancelIntro, { once: true });
+
+if (reducedMotion) {
+  panzoom.setCamera(introTarget);
+  introActive = false;
+} else animateCamera({
   from: {
     x: CAMERA_CONFIG.pointA.x,
     y: CAMERA_CONFIG.pointA.y,
     zoom: CAMERA_CONFIG.viewer.startZoom
   },
   to: {
-    x: CAMERA_CONFIG.pointB.x,
-    y: CAMERA_CONFIG.pointB.y,
-    zoom: CAMERA_CONFIG.viewer.endZoom
+    ...introTarget
   },
   durationMs: CAMERA_CONFIG.viewer.introMs,
   onUpdate: (cam) => {
@@ -78,11 +103,8 @@ animateCamera({
   },
   onDone: () => {
     // Snap to exact end values (avoid tiny float drift)
-    panzoom.setCamera({
-      x: CAMERA_CONFIG.pointB.x,
-      y: CAMERA_CONFIG.pointB.y,
-      zoom: CAMERA_CONFIG.viewer.endZoom
-    });
+    panzoom.setCamera(introTarget);
+    introActive = false;
     panzoom.setEnabled(true);
   }
 });
@@ -91,7 +113,7 @@ animateCamera({
 // Rendering
 // -----------------------------
 function render() {
-  renderScene({
+  currentLayout = renderScene({
     state,
     viewportEl,
     wiresEl,
@@ -101,6 +123,35 @@ function render() {
   });
 
   panzoom.applyTransform();
+}
+
+function setupOverlays() {
+  const help = document.getElementById("help-cue");
+  document.getElementById("help-close").addEventListener("click", () => { help.hidden = true; });
+  const overlay = document.getElementById("about-overlay");
+  const copy = document.getElementById("about-copy");
+  const close = document.getElementById("about-close");
+  let returnFocus = null;
+  renderRichText(copy, CANVAS_INTRO_CONFIG.about.text, CANVAS_INTRO_CONFIG.about.links);
+  const closeAbout = () => { if (overlay.hidden) return; overlay.hidden = true; returnFocus?.focus(); };
+  window.addEventListener("open-about", () => { returnFocus = document.activeElement; overlay.hidden = false; close.focus(); });
+  close.addEventListener("click", closeAbout);
+  overlay.addEventListener("click", e => { if (e.target === overlay) closeAbout(); });
+  window.addEventListener("keydown", e => { if (e.key === "Escape") closeAbout(); });
+}
+
+function renderRichText(el, text, links) {
+  el.textContent = text;
+  for (const link of links || []) {
+    const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    let node;
+    while ((node = walker.nextNode())) {
+      const i = node.nodeValue.indexOf(link.text); if (i < 0) continue;
+      const a = document.createElement("a"); a.href = link.href; a.target = "_blank"; a.rel = "noopener noreferrer"; a.textContent = link.text;
+      node.parentNode.insertBefore(document.createTextNode(node.nodeValue.slice(0, i)), node);
+      node.parentNode.insertBefore(a, node); node.nodeValue = node.nodeValue.slice(i + link.text.length); break;
+    }
+  }
 }
 
 // -----------------------------
@@ -208,6 +259,7 @@ function animateCamera({ from, to, durationMs, onUpdate, onDone }) {
   const ease = (t) => t * t * (3 - 2 * t); // smoothstep
 
   function frame(now) {
+    if (!introActive) return;
     const raw = (now - t0) / durationMs;
     const t = Math.max(0, Math.min(1, raw));
     const k = ease(t);
