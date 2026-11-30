@@ -1,74 +1,117 @@
 <!doctype html>
 <html lang="en">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>the Nature of Code</title>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#0f0f12">
+  <title>the Nature of Code · BranchNotebook</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230f0f12'/%3E%3Cpath d='M9 25V7m0 11h5q9 0 9-10' fill='none' stroke='%23fff' stroke-width='2'/%3E%3Cg fill='white'%3E%3Ccircle cx='9' cy='7' r='2.6'/%3E%3Ccircle cx='23' cy='8' r='2.6'/%3E%3Ccircle cx='9' cy='25' r='2.6'/%3E%3C/g%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://use.typekit.net" crossorigin>
+  <link rel="stylesheet" href="https://use.typekit.net/osy8ylg.css">
+  <link rel="stylesheet" href="/src/notebook/notebook.css">
+</head>
+<body data-notebook-mode="viewer">
+  <header class="bar">
+    <a class="brand" id="home" href="/" aria-label="BranchNotebook, return to notebook cover">
+      <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span><span class="brand-name">BranchNotebook</span>
+    </a>
+    <nav class="chapter-nav" aria-label="Chapters">
+      <button id="index-button" class="nav-button" aria-haspopup="dialog">Chapters <span class="chevron" aria-hidden="true"></span></button>
+      <button id="new-chapter" class="new-chapter author-only" aria-haspopup="dialog"><span aria-hidden="true">+</span> New chapter</button>
+    </nav>
+    <div class="header-tools">
+      <label class="chapter-target author-only" for="target-chapter">
+        <span>Add to</span><span class="select-wrap"><select id="target-chapter" aria-label="Chapter for text and images"></select><span class="chevron" aria-hidden="true"></span></span>
+      </label>
+      <button id="about" class="nav-button">About</button>
+    </div>
+  </header>
 
-    <!-- Shared styling (served from /public) -->
-    <link rel="stylesheet" href="/style.css" />
-    <link rel="stylesheet" href="https://use.typekit.net/osy8ylg.css">
-
-    <script type="importmap">
-      {
-        "imports": {
-          "@codemirror/view": "/node_modules/@codemirror/view/dist/index.js",
-          "@codemirror/state": "/node_modules/@codemirror/state/dist/index.js",
-          "@codemirror/commands": "/node_modules/@codemirror/commands/dist/index.js",
-          "@codemirror/language": "/node_modules/@codemirror/language/dist/index.js",
-          "@codemirror/autocomplete": "/node_modules/@codemirror/autocomplete/dist/index.js",
-          "@codemirror/lang-javascript": "/node_modules/@codemirror/lang-javascript/dist/index.js",
-          "@codemirror/lang-html": "/node_modules/@codemirror/lang-html/dist/index.js",
-          "@codemirror/lang-css": "/node_modules/@codemirror/lang-css/dist/index.js",
-          "@codemirror/lang-json": "/node_modules/@codemirror/lang-json/dist/index.js",
-          "@codemirror/theme-one-dark": "/node_modules/@codemirror/theme-one-dark/dist/index.js",
-          "thememirror": "/node_modules/thememirror/dist/index.js",
-          "@codemirror/lint": "/node_modules/@codemirror/lint/dist/index.js",
-          "style-mod": "/node_modules/style-mod/src/style-mod.js",
-          "w3c-keyname": "/node_modules/w3c-keyname/index.js",
-          "crelt": "/node_modules/crelt/index.js",
-          "@marijn/find-cluster-break": "/node_modules/@marijn/find-cluster-break/src/index.js",
-          "@lezer/common": "/node_modules/@lezer/common/dist/index.js",
-          "@lezer/highlight": "/node_modules/@lezer/highlight/dist/index.js",
-          "@lezer/javascript": "/node_modules/@lezer/javascript/dist/index.js",
-          "@lezer/html": "/node_modules/@lezer/html/dist/index.js",
-          "@lezer/css": "/node_modules/@lezer/css/dist/index.js",
-          "@lezer/json": "/node_modules/@lezer/json/dist/index.js",
-          "@lezer/lr": "/node_modules/@lezer/lr/dist/index.js"
-        }
-      }
-    </script>
-  </head>
-
-  <body class="notebook-viewer">
-    <a class="skip-link" href="#mobile-list">Skip to project list</a>
-    <nav id="week-nav" class="week-nav" aria-label="Explore sections"></nav>
-    <div id="canvas-controls" class="canvas-controls" aria-label="Canvas controls"></div>
-    <aside id="help-cue" class="help-cue" aria-label="Map instructions">
-      <button id="help-close" aria-label="Dismiss navigation instructions">×</button>
-      <strong>Explore the map</strong>
-      <span>Drag to pan · Scroll or pinch to zoom</span>
-      <span>Select a tile to open a sketch</span>
-    </aside>
-    <div id="canvas" class="canvas">
-      <svg id="wires" class="wires"></svg>
-
-      <!-- IMPORTANT: keep stable children so render() doesn't wipe them -->
-      <div id="viewport" class="viewport">
-        <div id="worldHeader" class="canvas-header"></div>
-        <div id="world"></div>
+  <main id="viewport" aria-label="Continuous notebook canvas" tabindex="-1">
+    <div id="canvas">
+      <div id="plane">
+        <div id="cover">
+          <h1 id="title">the Nature of Code</h1>
+          <p class="byline"><strong>Aditya De</strong><span>ITP | NYU</span><span>Spring 2026</span></p>
+          <div class="cover-intro">
+            <p id="intro"></p>
+            <button class="edit-link author-only" id="edit-details">Edit notebook details</button>
+          </div>
+        </div>
       </div>
     </div>
+    <div id="load-status" role="status">Opening notebook…</div>
+  </main>
 
-    <main id="mobile-list" class="mobile-list" aria-label="Projects by week"></main>
-    <div id="about-overlay" class="about-overlay" hidden>
-      <section class="about-panel" role="dialog" aria-modal="true" aria-labelledby="about-title">
-        <button id="about-close" class="about-close" aria-label="Close About this project">×</button>
-        <h2 id="about-title">About this project</h2>
-        <div id="about-copy"></div>
-      </section>
+  <aside class="tool-rail" aria-label="Canvas tools">
+    <div class="rail-group" role="group" aria-label="Map zoom">
+      <button type="button" id="zoom-fit" aria-label="Fit width" title="Fit width"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5v14M21 5v14M6 12h12M9 9l-3 3 3 3m6-6 3 3-3 3"/></svg><span>Fit width</span></button>
+      <div class="rail-zoom-pair">
+        <button id="zoom-out" aria-label="Zoom out" title="Zoom out">−</button><button id="zoom-in" aria-label="Zoom in" title="Zoom in">+</button>
+      </div>
     </div>
-
-    <script type="module" src="/src/main.js"></script>
-  </body>
+    <div class="rail-group author-only" role="group" aria-label="Add to a chapter">
+      <button type="button" id="add-text" aria-haspopup="dialog" aria-label="Add text" title="Add text"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M12 6v13M8 19h8M4 6v3m16-3v3"/></svg><span>Add text</span></button>
+      <button type="button" id="add-image" aria-haspopup="dialog" aria-label="Add image" title="Add image"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8" cy="9" r="1.4"/><path d="m4 17 5-5 4 4 3-3 4 4"/></svg><span>Add image</span></button>
+    </div>
+  </aside>
+  <span class="sr-only" id="path-hint" role="status"></span>
+  <div id="place-bar" hidden><span id="place-label" role="status"></span><div class="place-actions"><button id="place-center" class="primary">Place in view</button><button id="cancel-place" class="bare">Cancel</button></div></div>
+  <div id="toast" role="status" hidden></div>
+  <dialog id="info"><div class="dialog-head"><h2 id="info-title"></h2><button class="close" id="close-info" aria-label="Close dialog">×</button></div><div id="info-body"></div></dialog>
+  <dialog id="delete-dialog" aria-labelledby="delete-title" aria-describedby="delete-description">
+    <div class="dialog-head"><h2 id="delete-title"></h2><button class="close" id="close-delete" aria-label="Close dialog">×</button></div>
+    <div class="form delete-body">
+      <p id="delete-description" class="delete-description"></p>
+      <form method="dialog" class="form-foot">
+        <button class="bare" value="cancel" autofocus>Cancel</button>
+        <button class="quiet delete-action" value="delete">Delete</button>
+      </form>
+    </div>
+  </dialog>
+  <dialog id="sketch" aria-label="Sketch editor">
+    <div id="sketch-ui">
+      <header class="sketch-top">
+        <div id="sketch-readout">
+          <h2 id="sketch-heading"></h2>
+          <p id="sketch-description"></p>
+        </div>
+        <div class="sketch-fields" id="sketch-fields" hidden>
+          <label class="title-field">Sketch title<input id="sketch-title" required maxlength="110"></label>
+          <label class="description-field">Description<textarea id="edit-description" rows="1" maxlength="1600" placeholder="What changed in this sketch?"></textarea></label>
+        </div>
+        <div class="top-actions">
+          <label class="featured-field author-only"><input type="checkbox" id="feature-sketch"> Featured</label>
+          <button type="button" class="primary" id="save-sketch" hidden>Save sketch</button>
+          <button type="button" class="close" id="close-sketch" aria-label="Close sketch">×</button>
+        </div>
+      </header>
+      <div class="workbench">
+        <nav class="files-pane" aria-label="Sketch files">
+          <h3 class="pane-bar">Files</h3>
+          <div class="file-list" id="sketch-files"></div>
+        </nav>
+        <section class="code-pane" aria-labelledby="current-file">
+          <h3 class="pane-bar" id="current-file">Code</h3>
+          <textarea class="code-input" id="sketch-code" aria-label="Sketch source code" spellcheck="false" autocapitalize="off" wrap="off" disabled></textarea>
+        </section>
+        <section class="run-pane" aria-labelledby="preview-heading">
+          <div class="pane-bar preview-bar">
+            <h3 id="preview-heading">Preview</h3>
+            <div class="playback">
+              <button type="button" id="run-sketch" title="Run sketch (Ctrl or ⌘ + Enter)" aria-keyshortcuts="Control+Enter Meta+Enter" disabled>Run</button>
+              <button type="button" id="stop-sketch" disabled>Stop</button>
+            </div>
+          </div>
+          <div class="run-stage" id="sketch-output"></div>
+        </section>
+      </div>
+      <footer class="status-line">
+        <span id="edit-scope"></span>
+        <span class="run-status" id="run-status" role="status"></span>
+      </footer>
+    </div>
+  </dialog>
+  <script type="module" src="/src/notebook/canvas.js"></script>
+</body>
 </html>
