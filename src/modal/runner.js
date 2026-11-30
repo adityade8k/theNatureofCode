@@ -10,14 +10,25 @@
  * - fitToFrame (opt-in): used ONLY for starred hover tiles so the canvas fits the tile.
  */
 
-export function createP5Runner({ iframeEl, fitToFrame = false }) {
+export function createP5Runner({ iframeEl, fitToFrame = false, previewOrigin = null, runtimeUrls = null, uploadedUrls = {} }) {
   let thumbHandlers = new Set();
   let errorHandlers = new Set();
   let consoleHandlers = new Set();
   let canvasDimHandlers = new Set();
+  let pendingDocument = null;
 
   function run({ nodeId, files }) {
-    iframeEl.srcdoc = buildSrcdoc({ nodeId, files: files || {}, fitToFrame });
+    let html = buildSrcdoc({ nodeId, files: files || {}, fitToFrame, uploadedUrls });
+    if (runtimeUrls) {
+      html = html.replace(/(<script\b[^>]*?\bsrc=["'])(?:https:\/\/cdn\.jsdelivr\.net\/npm\/p5@1\.9\.0\/lib\/|https:\/\/cdnjs\.cloudflare\.com\/ajax\/libs\/p5\.js\/1\.9\.0\/(?:addons\/)?)(p5(?:\.sound)?\.min\.js)(["'])/gi,
+        (original,start,name,end)=>runtimeUrls[name] ? start+runtimeUrls[name]+end : original);
+    }
+    if (previewOrigin) {
+      pendingDocument = html;
+      iframeEl.src = previewOrigin + '/frame';
+    } else {
+      iframeEl.srcdoc = html;
+    }
   }
 
   function requestThumbnail(nonce = null) {
@@ -65,8 +76,14 @@ export function createP5Runner({ iframeEl, fitToFrame = false }) {
   }
 
   function handleMessage(ev) {
+    if (ev.source !== iframeEl.contentWindow) return;
     const msg = ev.data;
     if (!msg || typeof msg !== "object") return;
+    if (pendingDocument && ev.origin === previewOrigin && msg.type === 'P5_FRAME_READY') {
+      ev.source.postMessage({type:'P5_DOCUMENT', html:pendingDocument}, previewOrigin);
+      pendingDocument = null;
+      return;
+    }
 
     if (msg.type === "P5_THUMB") {
       for (const fn of thumbHandlers) fn(msg.nodeId, msg.dataUrl, msg.nonce ?? null);
@@ -118,12 +135,12 @@ export function createP5Runner({ iframeEl, fitToFrame = false }) {
 /* iframe srcdoc builder */
 /* -------------------------------------------------- */
 
-function buildSrcdoc({ nodeId, files, fitToFrame = false }) {
+function buildSrcdoc({ nodeId, files, fitToFrame = false, uploadedUrls }) {
   const cssText = buildCss(files, fitToFrame);
   const userHtml = files["index.html"];
 
   if (typeof userHtml === "string" && userHtml.trim()) {
-    return buildFromUserIndexHtml({ nodeId, indexHtml: userHtml, cssText, files, fitToFrame });
+    return buildFromUserIndexHtml({ nodeId, indexHtml: userHtml, cssText, files, fitToFrame, uploadedUrls });
   }
 
   return buildFallbackShell({ nodeId, cssText, files });
@@ -477,7 +494,7 @@ function buildThumbBridgeScript({ nodeId }) {
 `;
 }
 
-function buildFromUserIndexHtml({ nodeId, indexHtml, cssText, files, fitToFrame = false }) {
+function buildFromUserIndexHtml({ nodeId, indexHtml, cssText, files, fitToFrame = false, uploadedUrls }) {
   let html = indexHtml;
 
   // Ensure head/body exist
@@ -534,8 +551,8 @@ function buildFromUserIndexHtml({ nodeId, indexHtml, cssText, files, fitToFrame 
     
     // Check if it's an uploaded file (starts with #UPLOADED_FILE#)
     if (typeof jsContent === 'string' && jsContent.startsWith('#UPLOADED_FILE#')) {
-      // For uploaded files, change src to point to /file/ endpoint
-      return `<script${before}src="/file/${normalizedSrc}"${after}></script>`;
+      const asset = jsContent.split('#')[2]?.split('/').pop();
+      return asset ? `<script${before}src="${uploadedUrls[asset] || '/assets/'+encodeURIComponent(asset)}"${after}></script>` : match;
     }
     
     // Regular file - inline it
@@ -579,8 +596,9 @@ function buildFromUserIndexHtml({ nodeId, indexHtml, cssText, files, fitToFrame 
           const fileName = serverPath.startsWith('assets/') 
             ? serverPath.substring(7) 
             : serverPath.split('/').pop();
-          assetMapping[logicalPath] = fileName;
-          assetMapping[logicalPath.split('/').pop()] = fileName; // Also map by filename
+          const url=uploadedUrls[fileName] || '/assets/'+fileName.split('/').map(encodeURIComponent).join('/');
+          assetMapping[logicalPath] = url;
+          assetMapping[logicalPath.split('/').pop()] = url; // Also map by filename
         }
       }
     }
@@ -608,9 +626,7 @@ function buildFromUserIndexHtml({ nodeId, indexHtml, cssText, files, fitToFrame 
     return uploadedFilesSet.has(normalized) || uploadedFilesSet.has(fileName) || uploadedFilesSet.has(path) || uploadedFilesSet.has(path.split('/').pop());
   }
   
-  // Normalize a path to use with /file/ endpoint
-  // In development: use /api/file/ (proxied to Express)
-  // In production: use /assets/ with actual filename from mapping
+  // The archive records the real filename alongside each logical sketch path.
   function normalizeToFilePath(path) {
     if (!path || typeof path !== 'string') return path;
     // Use string methods instead of regex to avoid template literal issues
@@ -622,16 +638,7 @@ function buildFromUserIndexHtml({ nodeId, indexHtml, cssText, files, fitToFrame 
       normalized = normalized.substring(7);
     }
     
-    // In development, proxy through /api/file/ to Express
-    const isDev = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1';
-    if (isDev) {
-      return '/api/file/' + normalized;
-    } else {
-      // In production, use asset mapping to get actual filename
-      // The mapping is injected directly into the iframe srcdoc
-      const actualFileName = assetMapping[normalized] || assetMapping[normalized.split('/').pop()] || normalized;
-      return '/assets/' + actualFileName;
-    }
+    return assetMapping[normalized] || assetMapping[normalized.split('/').pop()] || path;
   }
   
   // Override XMLHttpRequest to intercept all HTTP requests (p5 uses this for assets)
@@ -820,6 +827,10 @@ ${buildThumbBridgeScript({ nodeId })}
   // Only files explicitly linked in HTML (via <link> or <script src>) are used
   // This matches the behavior of p5 web editor
 
+  if(fitToFrame){
+    const fit='<style>html,body{margin:0!important;width:100%!important;height:100%!important}body{display:grid!important;place-content:center;overflow:auto}main:has(canvas){display:contents}canvas{max-width:100vw!important;max-height:100vh!important;width:auto!important;height:auto!important;object-fit:contain}</style>';
+    html=html.replace(/<\/head>/i,()=>fit+'</head>');
+  }
   const lineMap = computeLineMapFromHtml(html);
   if (lineMap.length > 0) {
     html = html.replace(/<head([^>]*)>/i, "<head$1>" + buildLineMapScript(lineMap));
