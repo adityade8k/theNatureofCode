@@ -2,6 +2,7 @@ import { defineConfig } from 'vite';
 import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'fs';
 import { join, dirname } from 'path';
 import { fileURLToPath } from 'url';
+import { runtimeFiles, serveRuntime } from './scripts/p5-runtime.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
@@ -24,6 +25,15 @@ export default defineConfig({
     }
   },
   plugins: [
+    {
+      name: 'notebook-sketch-runtime',
+      configureServer(server) { server.middlewares.use(serveRuntime); },
+      generateBundle() {
+        for (const [url, file] of runtimeFiles) {
+          this.emitFile({type:'asset', fileName:url.slice(1), source:readFileSync(file)});
+        }
+      }
+    },
     {
       name: 'copy-assets-and-create-mapping',
       writeBundle() {
