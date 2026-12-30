@@ -38,7 +38,8 @@ export function formattingControls(input,initial,kind='note') {
   const render=()=>{
     value.font=font.value;value.size=size.valueAsNumber||null;
     // Keep the editing field legible, even for a very large display heading.
-    formatText(input,{...value,size:Math.min(32,Math.max(15,value.size||16))});
+    const minimum=value.font==='script'?28:15;
+    formatText(input,{...value,size:Math.min(32,Math.max(minimum,value.size||16))});
   };
   for(const name of ['Bold','Italic','Underline']){
     const key=name.toLowerCase();
