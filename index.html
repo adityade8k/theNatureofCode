@@ -12,55 +12,45 @@
 </head>
 <body data-notebook-mode="viewer">
   <header class="bar">
-    <a class="brand" id="home" href="/" aria-label="BranchNotebook, return to notebook cover">
-      <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span><span class="brand-name">BranchNotebook</span>
+    <a class="brand" id="home" href="/" aria-label="BranchNotebook, return to title page">
+      <i data-icon="GitBranch"></i><span class="brand-name">BranchNotebook</span>
     </a>
     <nav class="chapter-nav" aria-label="Chapters">
-      <button id="index-button" class="nav-button" aria-haspopup="dialog">Chapters <span class="chevron" aria-hidden="true"></span></button>
-      <button id="new-chapter" class="new-chapter author-only" aria-haspopup="dialog"><span aria-hidden="true">+</span> New chapter</button>
+      <button id="index-button" class="tool" aria-haspopup="dialog">
+        <i data-icon="BookOpen"></i><span class="chapter-label">Chapters</span>
+        <span id="current-section">Title page</span><i data-icon="ChevronDown"></i>
+      </button>
     </nav>
+    <div class="add-tools author-only" role="group" aria-label="Add to this section">
+      <button id="add-text" class="tool" aria-haspopup="dialog" aria-label="Add text"><i data-icon="Type"></i><span>Add text</span></button>
+      <button id="add-image" class="tool" aria-haspopup="dialog" aria-label="Add image"><i data-icon="Image"></i><span>Add image</span></button>
+    </div>
     <div class="header-tools">
-      <label class="chapter-target author-only" for="target-chapter">
-        <span>Add to</span><span class="select-wrap"><select id="target-chapter" aria-label="Chapter for text and images"></select><span class="chevron" aria-hidden="true"></span></span>
-      </label>
-      <button id="about" class="nav-button">About</button>
+      <div class="zoom-tools" role="group" aria-label="Canvas zoom">
+        <button id="zoom-out" class="tool" aria-label="Zoom out" title="Zoom out"><i data-icon="Minus"></i></button>
+        <button id="zoom-value" class="tool" title="Reset zoom to 100%">100%</button>
+        <button id="zoom-in" class="tool" aria-label="Zoom in" title="Zoom in"><i data-icon="Plus"></i></button>
+      </div>
+      <button id="zoom-fit" class="tool" aria-label="Fit width" title="Fit width"><i data-icon="MoveHorizontal"></i><span>Fit width</span></button>
+      <button id="about" class="tool" aria-label="About" title="About"><i data-icon="Info"></i><span>About</span></button>
     </div>
   </header>
 
   <main id="viewport" aria-label="Continuous notebook canvas" tabindex="-1">
     <div id="canvas">
       <div id="plane">
-        <div id="cover">
-          <h1 id="title">the Nature of Code</h1>
-          <p class="byline"><strong>Aditya De</strong><span>ITP | NYU</span><span>Spring 2026</span></p>
-          <div class="cover-intro">
-            <p id="intro"></p>
-            <button class="edit-link author-only" id="edit-details">Edit notebook details</button>
-          </div>
-        </div>
+        <section id="cover" aria-label="Title page"></section>
       </div>
     </div>
     <div id="load-status" role="status">Opening notebook…</div>
   </main>
 
-  <aside class="tool-rail" aria-label="Canvas tools">
-    <div class="rail-group" role="group" aria-label="Map zoom">
-      <button type="button" id="zoom-fit" aria-label="Fit width" title="Fit width"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5v14M21 5v14M6 12h12M9 9l-3 3 3 3m6-6 3 3-3 3"/></svg><span>Fit width</span></button>
-      <div class="rail-zoom-pair">
-        <button id="zoom-out" aria-label="Zoom out" title="Zoom out">−</button><button id="zoom-in" aria-label="Zoom in" title="Zoom in">+</button>
-      </div>
-    </div>
-    <div class="rail-group author-only" role="group" aria-label="Add to a chapter">
-      <button type="button" id="add-text" aria-haspopup="dialog" aria-label="Add text" title="Add text"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M12 6v13M8 19h8M4 6v3m16-3v3"/></svg><span>Add text</span></button>
-      <button type="button" id="add-image" aria-haspopup="dialog" aria-label="Add image" title="Add image"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8" cy="9" r="1.4"/><path d="m4 17 5-5 4 4 3-3 4 4"/></svg><span>Add image</span></button>
-    </div>
-  </aside>
   <span class="sr-only" id="path-hint" role="status"></span>
   <div id="place-bar" hidden><span id="place-label" role="status"></span><div class="place-actions"><button id="place-center" class="primary">Place in view</button><button id="cancel-place" class="bare">Cancel</button></div></div>
   <div id="toast" role="status" hidden></div>
-  <dialog id="info"><div class="dialog-head"><h2 id="info-title"></h2><button class="close" id="close-info" aria-label="Close dialog">×</button></div><div id="info-body"></div></dialog>
+  <dialog id="info"><div class="dialog-head"><h2 id="info-title"></h2><button class="close" id="close-info" aria-label="Close dialog"><i data-icon="X"></i></button></div><div id="info-body"></div></dialog>
   <dialog id="delete-dialog" aria-labelledby="delete-title" aria-describedby="delete-description">
-    <div class="dialog-head"><h2 id="delete-title"></h2><button class="close" id="close-delete" aria-label="Close dialog">×</button></div>
+    <div class="dialog-head"><h2 id="delete-title"></h2><button class="close" id="close-delete" aria-label="Close dialog"><i data-icon="X"></i></button></div>
     <div class="form delete-body">
       <p id="delete-description" class="delete-description"></p>
       <form method="dialog" class="form-foot">
@@ -77,13 +67,13 @@
           <p id="sketch-description"></p>
         </div>
         <div class="sketch-fields" id="sketch-fields" hidden>
-          <label class="title-field">Sketch title<input id="sketch-title" required maxlength="110"></label>
-          <label class="description-field">Description<textarea id="edit-description" rows="1" maxlength="1600" placeholder="What changed in this sketch?"></textarea></label>
+          <label class="title-field">Sketch title<input id="sketch-title" placeholder="Name your sketch" required maxlength="110"></label>
+          <label class="description-field">Description<textarea id="edit-description" rows="1" required maxlength="1600" placeholder="What changed in this sketch?"></textarea></label>
         </div>
         <div class="top-actions">
-          <label class="featured-field author-only"><input type="checkbox" id="feature-sketch"> Featured</label>
-          <button type="button" class="primary" id="save-sketch" hidden>Save sketch</button>
-          <button type="button" class="close" id="close-sketch" aria-label="Close sketch">×</button>
+          <label class="featured-field author-only"><input type="checkbox" id="feature-sketch"><i data-icon="Star"></i>Featured</label>
+          <button type="button" class="primary" id="save-sketch" hidden><i data-icon="Save"></i><span>Save sketch</span></button>
+          <button type="button" class="close" id="close-sketch" aria-label="Close sketch"><i data-icon="X"></i></button>
         </div>
       </header>
       <div class="workbench">
@@ -99,8 +89,8 @@
           <div class="pane-bar preview-bar">
             <h3 id="preview-heading">Preview</h3>
             <div class="playback">
-              <button type="button" id="run-sketch" title="Run sketch (Ctrl or ⌘ + Enter)" aria-keyshortcuts="Control+Enter Meta+Enter" disabled>Run</button>
-              <button type="button" id="stop-sketch" disabled>Stop</button>
+              <button type="button" id="run-sketch" title="Run sketch (Ctrl or ⌘ + Enter)" aria-keyshortcuts="Control+Enter Meta+Enter" disabled><i data-icon="Play"></i>Run</button>
+              <button type="button" id="stop-sketch" disabled><i data-icon="Square"></i>Stop</button>
             </div>
           </div>
           <div class="run-stage" id="sketch-output"></div>
@@ -111,6 +101,18 @@
         <span class="run-status" id="run-status" role="status"></span>
       </footer>
     </div>
+  </dialog>
+  <dialog id="sketch-details" aria-labelledby="details-title" aria-describedby="details-hint">
+    <form class="form" id="details-form">
+      <h2 id="details-title">Complete sketch details</h2>
+      <p id="details-hint">Give the sketch a title and describe what changed before saving.</p>
+      <label>Sketch title<input id="details-title-input" required maxlength="110"></label>
+      <label>Description<textarea id="details-description" required maxlength="1600"></textarea></label>
+      <div class="form-foot">
+        <button type="button" class="bare" id="cancel-details">Cancel</button>
+        <button type="submit" class="primary"><i data-icon="Save"></i>Save sketch</button>
+      </div>
+    </form>
   </dialog>
   <script type="module" src="/src/notebook/canvas.js"></script>
 </body>

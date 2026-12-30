@@ -1,11 +1,27 @@
-import {$,button} from './ui.js';
+import {readSketchDetails} from './details.js';
+import {$,button,icon,el} from './ui.js';
 import {filesFor,mountSketch} from './runner.js';
 
 const dialog=$('#sketch'), closeButton=$('#close-sketch'), saveButton=$('#save-sketch');
 const titleInput=$('#sketch-title'), descriptionInput=$('#edit-description');
 const fileList=$('#sketch-files'), fileHeading=$('#current-file'), code=$('#sketch-code');
 const stage=$('#sketch-output'), status=$('#run-status'), runButton=$('#run-sketch'), stopButton=$('#stop-sketch');
+const detailsDialog=$('#sketch-details'), detailsForm=$('#details-form');
+const detailsTitle=$('#details-title-input'), detailsDescription=$('#details-description');
 let finishSession=null;
+
+$('#cancel-details').onclick=()=>detailsDialog.close();
+function showMissingDetails(values) {
+  detailsTitle.value=titleInput.value;
+  detailsDescription.value=descriptionInput.value;
+  detailsDialog.showModal();
+  (values.missing==='title'?detailsTitle:detailsDescription).focus();
+}
+function validateDetails() {
+  detailsForm.querySelector('[type=submit]').disabled=
+    !!readSketchDetails(detailsTitle.value,detailsDescription.value).missing;
+}
+detailsForm.addEventListener('input',validateDetails);
 
 closeButton.addEventListener('click',()=>dialog.close());
 dialog.addEventListener('click',event=>{if(event.target===dialog)dialog.close()});
@@ -24,11 +40,10 @@ export async function openWorkbench({node,author,featured,onSave,onClose}){
   $('#sketch-heading').textContent=node.title;
   $('#sketch-description').textContent=node.description||'';
   $('#sketch-description').hidden=!node.description;
-  titleInput.value=node.title;
-  titleInput.setCustomValidity('');
+  titleInput.value=node.savedTitle??node.title;
   descriptionInput.value=node.description||'';
   $('#feature-sketch').checked=featured;
-  $('#edit-scope').textContent=author?'Changes are saved with Save sketch.':'Visitor edits are discarded on close.';
+  $('#edit-scope').textContent=author?'⌘ / Ctrl + Enter to run':'Changes reset when you close this sketch.';
   saveButton.disabled=false;
   fileHeading.textContent='Code';
   fileHeading.removeAttribute('title');
@@ -103,12 +118,20 @@ export async function openWorkbench({node,author,featured,onSave,onClose}){
     }
   },options);
   if(author){
-    titleInput.addEventListener('input',()=>titleInput.setCustomValidity(''),options);
-    saveButton.addEventListener('click',async()=>{
-      const title=titleInput.value===node.title?node.title:titleInput.value.trim();
-      if(!title.trim()){titleInput.setCustomValidity('Enter a sketch title.');titleInput.reportValidity();return}
-      const description=descriptionInput.value===node.description?node.description:descriptionInput.value.trim();
-      const details={title,description,featured:$('#feature-sketch').checked};
+    function requestSave(){
+      if(!isOpen() || saveButton.disabled || detailsDialog.open)return;
+      const values=readSketchDetails(titleInput.value,descriptionInput.value);
+      if(values.missing){
+        showMissingDetails(values);
+        validateDetails();
+        return;
+      }
+      // Preserve the original whitespace of unchanged, nonempty fields.
+      const title=titleInput.value===node.title?node.title:values.title;
+      const description=descriptionInput.value===node.description?node.description:values.description;
+      saveSketch({title,description,featured:$('#feature-sketch').checked});
+    }
+    async function saveSketch(details){
       const source=files?{...files}:null;
       saveButton.disabled=true;
       try {
@@ -119,11 +142,22 @@ export async function openWorkbench({node,author,featured,onSave,onClose}){
       } catch(error) {
         if(isOpen()){saveButton.disabled=false;report(error.message,true);}
       }
+    }
+    saveButton.addEventListener('click',requestSave,options);
+    detailsForm.addEventListener('submit',event=>{
+      event.preventDefault();
+      const values=readSketchDetails(detailsTitle.value,detailsDescription.value);
+      if(values.missing)return;
+      titleInput.value=values.title;
+      descriptionInput.value=values.description;
+      detailsDialog.close();
+      requestSave();
     },options);
   }
   finishSession=()=>{
     finishSession=null;
     listeners.abort();
+    if(detailsDialog.open)detailsDialog.close();
     stop();
     fileList.replaceChildren();
     code.value='';
@@ -140,7 +174,8 @@ export async function openWorkbench({node,author,featured,onSave,onClose}){
     const names=Object.keys(files).sort((a,b)=>Number(b==='sketch.js')-Number(a==='sketch.js') || a.localeCompare(b));
     if(!names.length){report('No sketch files',true);return}
     for(const name of names){
-      const item=button(name,()=>selectFile(name),'file-button');
+      const item=button('',()=>selectFile(name),'file-button');
+      item.append(icon('FileCode'),el('span','',name));
       item.dataset.file=name;item.title=name;fileList.append(item);
     }
     selectFile(names[0]);

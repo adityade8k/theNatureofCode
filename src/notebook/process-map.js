@@ -1,5 +1,5 @@
-const desktopGrid = {left:24, top:32, pitchX:176, pitchY:208, width:144, height:192, thumb:96, featuredThumb:144};
-const compactGrid = {left:36, top:32, pitchX:160, pitchY:96, width:148, height:80, thumb:48, featuredThumb:72};
+const desktopGrid = {left:24, top:43, pitchX:176, pitchY:208, width:144, height:192, thumb:96, featuredThumb:144};
+const compactGrid = {left:36, top:43, pitchX:160, pitchY:96, width:148, height:80, thumb:48, featuredThumb:72};
 const arrowStem = 10; // Straight approach in canvas units, longer than the open arrowhead.
 const foldColumns=8;
 const leftTurnRail=2, rightTurnGap=36;
@@ -7,7 +7,7 @@ const leftTurnRail=2, rightTurnGap=36;
 function featuredGroup(featured, grid, compact) {
   if(!featured.size)return null;
   const cols=compact?Math.min(2,featured.size):Math.min(5,featured.size<=3?featured.size:Math.ceil(featured.size/2));
-  const rows=Math.ceil(featured.size/cols),header=24;
+  const rows=Math.ceil(featured.size/cols),header=34;
   const items=new Map();
   [...featured].forEach((id,i)=>items.set(id,{x:i%cols*grid.pitchX,y:header+Math.floor(i/cols)*grid.pitchY}));
   return {

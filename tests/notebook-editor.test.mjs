@@ -25,7 +25,7 @@ test('the editor writes only explicit changes and keeps the public entry read-on
     await symlink(path.join(repo,'node_modules'),path.join(dir,'node_modules'),'dir');
     child=spawn(process.execPath,['scripts/notebook-editor.js'],{cwd:dir,env:{...process.env,PORT:'0',NOTEBOOK_HOST:'127.0.0.1'}});
     const [message]=await once(child.stdout,'data');
-    const port=String(message).match(/localhost:(\d+)/)[1],base='http://127.0.0.1:'+port;
+    const port=String(message).match(/Editor http:\/\/127\.0\.0\.1:(\d+)\/editor\/editor\.html/)[1],base='http://127.0.0.1:'+port;
     const get=url=>fetch(base+url);
     const save=(url,etag,content)=>fetch(base+url,{method:'POST',headers:{'Content-Type':'application/json','If-Match':etag},body:JSON.stringify(content)});
     assert.match(await (await get('/')).text(),/data-notebook-mode="viewer"/);
