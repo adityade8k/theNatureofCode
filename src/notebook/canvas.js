@@ -265,6 +265,9 @@ function setTrace(id){
     t.element.classList.toggle('trace-target',t.id===id);
     if(t.badge&&keep)t.badge.textContent='Step '+at.get(t.id);
   }
+  for(const note of plane.querySelectorAll('[data-note-anchor]')){
+    note.classList.toggle('on-path',at.has(note.dataset.noteAnchor));
+  }
   for(const w of wires){
     const keep=at.has(w.from)&&at.has(w.to);
     w.element.classList.toggle('on-path',!!id&&keep);
@@ -548,8 +551,9 @@ function placeProcessItems(ch,part){
   });
   for(const item of items)item.height=item.element.offsetHeight;
   layoutProcessItems(map,items);
-  for(const {element,anchor,x,y} of items){
+  for(const {element,source,anchor,x,y} of items){
     position(element,x,y);
+    if(map.byId.has(source.anchorId))element.dataset.noteAnchor=source.anchorId;
     if(anchor){
       element.classList.add(y<anchor.y?'above-tile':'below-tile');
       element.style.setProperty('--anchor-left',(anchor.x-x)+'px');
@@ -868,7 +872,13 @@ function alignTileActions(){
   const left=Math.max(view.left+4,Math.min(tile.left,view.left+vp.clientWidth-bar.width-4));
   actions.style.left=(left-tile.left)/scale+'px';
   const bottom=view.top+vp.clientHeight-4;
-  actions.classList.toggle('above',tile.bottom+bar.height>bottom && tile.top-bar.height>=view.top);
+  // Prefer the other side of the tile when this menu would hide a paragraph.
+  const notes=[...wrap.parentElement.querySelectorAll('.process-item')].map(n=>n.getBoundingClientRect());
+  const coversNote=top=>notes.some(n=>left<n.right && left+bar.width>n.left &&
+    top<n.bottom && top+bar.height>n.top);
+  const above=tile.top-bar.height;
+  actions.classList.toggle('above',above>=view.top &&
+    (tile.bottom+bar.height>bottom || (coversNote(tile.bottom) && !coversNote(above))));
 }
 function markSelected(id,on){
   const wrap=parts.get(owners.get(id)?.id)?.canonical.get(id)?.parentElement;

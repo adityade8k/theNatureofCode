@@ -156,7 +156,9 @@ body.author #about { display: none; }
 .card.on-path .step-badge { display: block; }
 .card.trace-target .step-badge, .card.trace-target .card-title { color: var(--ink); }
 .tracing .card:not(.on-path):not(:focus-visible) { opacity: .31; }
-.tracing .process-item { opacity: .40; }
+.tracing .process-item:not(.on-path) { opacity: .40; }
+.tracing .process-item.on-path { background: var(--canvas); }
+.tracing .process-item.on-path::before { background: var(--body); }
 .tracing .wire { opacity: .24; }
 .tracing .wire.on-path { opacity: 1; stroke: var(--body); stroke-width: var(--trace-width); }
 .compact-process .card { flex-direction: row; gap: 9px; }
