@@ -136,8 +136,15 @@ export function removeSketch(chapter,entry){
   chapter.heroes=chapter.heroes.filter(hero=>hero.source!==node.id);
 }
 
-// Manual positions belong to a chapter and its screen layout. Older notebook
-// items still use their imported coordinates to find a neighborhood on the grid.
+// A chapter anchor belongs with the featured work. A sketch anchor follows
+// the original tile, even when there is also a featured copy of that sketch.
+export function annotationWidth(map,source) {
+  const {grid,vertical}=map;
+  if(!vertical && map.byId.has(source.anchorId))return grid.pitchX+grid.thumb+8;
+  if(vertical && source.type==='image' && !source.anchorId)return grid.width;
+  return grid.pitchX+grid.width;
+}
+
 export function layoutProcessItems(map, items) {
   if(!items.length)return;
   const profile=map.vertical?'compact':'wide',automatic=[],fixed=[];
@@ -145,8 +152,8 @@ export function layoutProcessItems(map, items) {
     const pin=item.source.positions?.[profile];
     if(!pin){automatic.push(item);continue}
     item.x=pin.x;item.y=pin.y;fixed.push(item);
-    // Keep the row allocated before a compact annotation was dragged.
-    if(map.vertical && pin.keepSpace)automatic.push({...item});
+    // A manual move shouldn't collapse the space under the user's pointer.
+    if(pin.keepSpace && (map.vertical || item.source.anchorId))automatic.push({...item});
   }
   if(!map.entries.length){
     let y=map.grid.top+map.grid.pitchY;
@@ -155,7 +162,19 @@ export function layoutProcessItems(map, items) {
       y+=Math.ceil((item.height+12)/map.grid.pitchY)*map.grid.pitchY;
     }
   }else if(automatic.length){
-    placeAutomaticItems(map,automatic,fixed);
+    const opening=[],body=[];
+    for(const item of automatic){
+      const {anchorId,chapterId}=item.source;
+      (anchorId && anchorId===chapterId ? opening : body).push(item);
+    }
+    const intro=placeOpening(map,opening);
+    if(map.vertical)placeAutomaticItems(map,body,fixed);
+    else{
+      const placed=placeTileNotes(map,body,intro);
+      const remaining=body.filter(item=>!placed.has(item));
+      if(remaining.length)placeAutomaticItems(map,remaining,[...fixed,...opening,...placed]);
+    }
+    map.height=Math.max(map.height,...map.entries.map(e=>e.y+e.height+16));
   }
   for(const item of items){
     map.width=Math.max(map.width,item.x+item.width+16);
@@ -163,12 +182,77 @@ export function layoutProcessItems(map, items) {
   }
 }
 
+function placeOpening(map,items){
+  const {grid,group,vertical}=map;
+  let x=grid.left+(vertical?0:(group?.cols||0)*grid.pitchX);
+  let y=vertical?map.entries[0].y:grid.top;
+  const blocks=group?[group]:[];
+  for(const item of items){
+    if(x+item.width>map.width-16){
+      x=grid.left;y=Math.max(y,...blocks.map(b=>b.y+b.height+24));
+    }
+    item.x=x;item.y=y;blocks.push(item);
+    x+=item.width+grid.pitchX-grid.width;
+  }
+  const offset=Math.max(0,...items.map(item=>item.y+item.height+32-map.entries[0].y));
+  for(const entry of map.entries)entry.y+=offset;
+  return blocks;
+}
+
+// Reserve the space between adjacent sketch rows using measured text heights.
+// Try the two grid alignments below the tile first. At a fork, the clear
+// space is sometimes above the tile instead. Keep branch lines out of notes.
+function placeTileNotes(map,items,opening){
+  const {left,pitchX,pitchY}=map.grid;
+  const rows=new Map(),rails=[],placed=new Set();
+  for(const entry of map.entries){
+    if(!rows.has(entry.row))rows.set(entry.row,[]);
+    rows.get(entry.row).push(entry);
+    if(!entry.parent || entry.parent.row===entry.row)continue;
+    const link=desktopConnector(entry.parent,entry);
+    rails.push({from:entry.parent.row,to:entry.row,x:link.rail??link.points[1][0],cross:!!link.points});
+  }
+  const overlaps=(a,b)=>a.x<b.x+b.width+24 && b.x<a.x+a.width+24;
+  let previous=opening,nextY=map.entries[0].y;
+  for(const [row,entries] of [...rows].sort(([a],[b])=>a-b)){
+    const above=[],below=[];
+    for(const entry of entries.sort((a,b)=>b.column-a.column)){
+      for(const item of items){
+        if(item.source.anchorId!==entry.node.id)continue;
+        for(const band of [below,above]){
+          const gap=band===below?row:row-1;
+          const x=[entry.x,entry.x-pitchX].find(x=>x>=left && x+item.width<=map.width-16 &&
+            !band.some(other=>overlaps({x,width:item.width},other)) &&
+            !rails.some(r=>r.from<=gap && gap<r.to && r.x>x-12 && r.x<x+item.width+12));
+          if(x===undefined)continue;
+          item.x=x;item.anchor=entry;band.push(item);placed.add(item);break;
+        }
+      }
+    }
+    // Some long forks cross back to column zero 32px above this row.
+    const clearance=rails.some(r=>r.cross && r.to===row)?56:22;
+    let y=nextY;
+    for(const item of above){
+      const top=Math.max(map.grid.top,...previous.filter(p=>overlaps(p,item)).map(p=>p.y+p.height+40));
+      y=Math.max(y,top+item.height+clearance);
+    }
+    for(const item of above)item.y=y-clearance-item.height;
+    for(const entry of entries)entry.y=y;
+    for(const item of below)item.y=y+entries[0].height+14;
+    nextY=Math.max(y+pitchY,...below.map(item=>item.y+item.height+60));
+    previous=[...entries,...below];
+  }
+  return placed;
+}
+
 function placeAutomaticItems(map,items,fixed){
   const near=new Map();
   const imported=map.entries.filter(entry=>Number.isFinite(entry.node.x)&&Number.isFinite(entry.node.y));
   for(const item of items){
     let neighbors=[];
-    if(Number.isFinite(item.source.x) && Number.isFinite(item.source.y)){
+    const anchor=map.byId.get(item.source.anchorId);
+    if(anchor)neighbors.push({entry:anchor,dx:0,dy:0,distance:0});
+    else if(Number.isFinite(item.source.x) && Number.isFinite(item.source.y)){
       const x=item.source.x+item.source.width/2,y=item.source.y+item.source.height/2;
       neighbors=imported.map(entry=>{
         const dx=x-entry.node.x-45,dy=y-entry.node.y-45;
@@ -188,18 +272,16 @@ function placeAutomaticItems(map,items,fixed){
       if(!following.has(entry))following.set(entry,[]);
       following.get(entry).push(item);
     }
-    let extraRows=0;
+    let offset=0;
     for(const entry of map.entries){
-      entry.row+=extraRows;
-      entry.y=map.grid.top+entry.row*map.grid.pitchY;
-      let row=entry.row+1;
+      entry.y+=offset;
+      let y=entry.y+entry.height+12;
       for(const item of following.get(entry)||[]){
-        item.x=map.grid.left;item.y=map.grid.top+row*map.grid.pitchY;
-        const rows=Math.ceil((item.height+12)/map.grid.pitchY);
-        row+=rows;extraRows+=rows;
+        item.x=map.grid.left;item.y=y;
+        y+=item.height+30;
       }
+      offset+=Math.max(0,y-entry.y-map.grid.pitchY);
     }
-    map.height=Math.max(map.height+extraRows*map.grid.pitchY,...items.map(item=>item.y+item.height+16));
     return;
   }
 
@@ -329,7 +411,7 @@ function desktopConnector(parent, child){
 
 export function processWire(parent,child,vertical){
   if(vertical){
-    if(child.row===parent.row+1){
+    if(child.y===parent.y+compactGrid.pitchY){
       return smoothLink(parent.x+parent.thumb/2,parent.y+parent.thumb+3,child.x+child.thumb/2,child.y-5,true);
     }
     return railCurve(parent.x-4,parent.y+parent.thumb/2,child.x-5,child.y+child.thumb/2,parent.railX);

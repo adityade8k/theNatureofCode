@@ -1,7 +1,7 @@
 import {$,el,button,svg,position,size,plainNote,richNote,icon,renderIcons} from './ui.js';
 import {filesFor,mountSketch} from './runner.js';
 import {openWorkbench} from './workbench.js';
-import {layoutProcessMap,layoutProcessItems,processWire,previewGuide} from './process-map.js';
+import {layoutProcessMap,layoutProcessItems,annotationWidth,processWire,previewGuide} from './process-map.js';
 
 import {formatText,formattingControls,layoutCover} from './typography.js';
 import { coverId, addChapter, addSketch, deleteSketch, setFeatured } from './archive.js';
@@ -538,9 +538,8 @@ function placeProcessItems(ch,part){
     map.width-map.grid.left-16;
   const items=ch.items.map(source=>{
     const note=source.type==='note';
-    const span=map.vertical&&!note?1:Math.min(2,map.columns);
-    const gridWidth=map.grid.width+(span-1)*map.grid.pitchX;
-    const width=note && Number.isFinite(source.textWidth) ? Math.max(minNoteWidth,Math.min(source.textWidth,maxNoteWidth)) : gridWidth;
+    const width=note && Number.isFinite(source.textWidth) ?
+      Math.max(minNoteWidth,Math.min(source.textWidth,maxNoteWidth)) : annotationWidth(map,source);
     const element=annotation(ch,source,width,maxNoteWidth);
     element.style.width=width+'px';
     if(!note)element.style.height=Math.round(width*source.height/source.width)+'px';
@@ -549,7 +548,14 @@ function placeProcessItems(ch,part){
   });
   for(const item of items)item.height=item.element.offsetHeight;
   layoutProcessItems(map,items);
-  for(const item of items)position(item.element,item.x,item.y);
+  for(const {element,anchor,x,y} of items){
+    position(element,x,y);
+    if(anchor){
+      element.classList.add(y<anchor.y?'above-tile':'below-tile');
+      element.style.setProperty('--anchor-left',(anchor.x-x)+'px');
+      element.style.setProperty('--anchor-width',anchor.thumb+'px');
+    }
+  }
 }
 function annotation(ch,a,width,maxWidth){
   const image=a.type==='image',box=el('div','process-item');
@@ -569,6 +575,18 @@ function annotation(ch,a,width,maxWidth){
     if(author)b.title=a.field==='title'?'Edit notebook title':'Click to edit · Drag to move';
   }
   box.append(b);
+  if(!image && !a.field && a.text?.includes('*[')){
+    // Keep links independent of the button that opens or drags the paragraph.
+    const content=richNote(a.text);
+    if(content.querySelector('a')){
+      const copy=el('span','linked-copy');
+      copy.append(content);
+      b.replaceChildren();
+      b.classList.add('linked-note');
+      box.append(copy);
+      if(a.style)formatText(copy,a.style);
+    }
+  }
   if(author){
     if(a.field!=='title')bindAnnotationDrag(ch,a,box,b);
     if(!image)box.append(noteWidthHandle(ch,a,box,width,maxWidth));

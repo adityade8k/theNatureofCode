@@ -169,8 +169,18 @@ body.author #about { display: none; }
 
 .process-item { position: absolute; padding: 0; text-align: left; }
 .process-item > [data-annotation] { display: block; width: 100%; padding: 0; text-align: left; }
-.note-card { white-space: pre-line; overflow-wrap: anywhere; color: var(--body); font: 400 16px/1.42 var(--sans); letter-spacing: -.012em; }
-.note-card:hover { color: white; }
+.note-card, .linked-copy { white-space: pre-line; overflow-wrap: anywhere; color: var(--body); font: 400 16px/1.42 var(--sans); letter-spacing: -.012em; }
+.note-card:hover, .process-item:hover .linked-copy { color: white; }
+.linked-note { position: absolute; inset: 0; height: 100%; }
+.linked-copy { display: block; pointer-events: none; }
+.linked-copy a { position: relative; pointer-events: auto; color: var(--ink); text-decoration: underline; }
+.process-item:is(.above-tile,.below-tile)::before {
+  content: ""; position: absolute; left: var(--anchor-left); width: var(--anchor-width);
+  height: 1px; background: var(--edge); pointer-events: none;
+}
+.below-tile::before { top: -9px; }
+.above-tile::before { bottom: -10px; }
+.above-tile .annotation-actions { top: auto; bottom: 100%; padding: 0 0 5px; transform-origin: bottom left; }
 .ref-image { height: 100%; overflow: hidden; border: 1px solid var(--line); border-radius: 5px; }
 .ref-image img { display: block; width: 100%; height: 100%; object-fit: contain; }
 .author .process-item > [data-annotation] { cursor: grab; touch-action: none; user-select: none; }

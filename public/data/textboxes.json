@@ -3,6 +3,8 @@
   "textBoxes": [
     {
       "id": "tmohkvdqi",
+      "chapterId": "n202",
+      "anchorId": "n202",
       "text": "Fractals are by far my favorite topic to explore in p5.js. Here, I have explored four different techniques to generate fractals.",
       "x": -135.45322359093615,
       "y": 13444.888428129841,
@@ -12,6 +14,8 @@
     },
     {
       "id": "tmoi28dnv",
+      "chapterId": "n1",
+      "anchorId": "n1",
       "text": "Computational randomness formed the basis of my first encounter with generative art.\n\nMy creative coding explorations have consistently centered on systems that incorporate elements of randomness, rather than fully deterministic compositions.",
       "x": -132.72758019554325,
       "y": 787.9454948450366,
@@ -21,6 +25,8 @@
     },
     {
       "id": "tmoi2q4hz",
+      "chapterId": "n1",
+      "anchorId": "n1",
       "text": "I was introduced to the work of artist *Desmond Paul Henry*[https://en.wikipedia.org/wiki/Desmond_Paul_Henry] in the first p5.js class I took in 2018.\n\nHe used WW2 bomb sight computers to create mechanical randomness. His contraptions physcally plotted complex patterns.",
       "x": 747.7542334250979,
       "y": 873.8899517614282,
@@ -30,6 +36,8 @@
     },
     {
       "id": "tmoi3v8be",
+      "chapterId": "n1",
+      "anchorId": "n2",
       "text": "In this section I implemented the basic walker class.\n\nRandomly picks a direction moves in that direction per frame",
       "x": 112.00376020024903,
       "y": 1117.3900877138476,
@@ -39,6 +47,8 @@
     },
     {
       "id": "tmoi43ql8",
+      "chapterId": "n1",
+      "anchorId": "n9",
       "text": "Extended the walker class to support color.\n \nExperimented with rendering multiple walkers.",
       "x": 388.0371823749885,
       "y": 836.2914472235258,
@@ -48,6 +58,8 @@
     },
     {
       "id": "tmoi46bfr",
+      "chapterId": "n1",
+      "anchorId": "n15",
       "text": "The blur filter is my favourite. \n\nWhenever I feel uninspired I just experiment with the blur filter.",
       "x": 934.4658768892803,
       "y": 453.04448189164003,
@@ -57,6 +69,8 @@
     },
     {
       "id": "tmoi4exb3",
+      "chapterId": "n1",
+      "anchorId": "n19",
       "text": "I wanted to explore multiples axis of randomness in this composition.\n \nI started by randomly plotting points on the canvas.",
       "x": 475.1636481756866,
       "y": 1189.6554419421607,
@@ -66,6 +80,8 @@
     },
     {
       "id": "tmoi4ixbv",
+      "chapterId": "n1",
+      "anchorId": "n22",
       "text": "I implemented non uniform randomness to spawn points more towards the centre. \n\nI wanted to explore how the walker could interact with the points. Everytime a walker hits a point it should activate.",
       "x": 320.53199262625975,
       "y": 1603.4865518335794,
@@ -75,6 +91,8 @@
     },
     {
       "id": "tmoi4ohn8",
+      "chapterId": "n1",
+      "anchorId": "n23",
       "text": "I am taking a class with the *Ken Perlin*[https://en.wikipedia.org/wiki/Ken_Perlin] himself. I had to implement Perlin noise in some way!",
       "x": 629.0120672868849,
       "y": 2014.3549416818555,
@@ -84,6 +102,8 @@
     },
     {
       "id": "tmoi4xday",
+      "chapterId": "n1",
+      "anchorId": "n27",
       "text": "I experimented with different kinds of walkers and different visual variations of the points activation",
       "x": 986.8014669289174,
       "y": 1861.0586439910924,
@@ -93,6 +113,8 @@
     },
     {
       "id": "tmoiuwsbl",
+      "chapterId": "n51",
+      "anchorId": "n51",
       "text": "I remember struggling with vectors when they were taught as part of mathematics in high school. I also remember avoiding vectors in my p5.js sketches, often opting instead for trigonometric or algebraic approaches to motion.\n\nHowever, once I got the hang of them, vectors became one of the most powerful tools in my creative coding palette.",
       "x": -129.98486545201956,
       "y": 3195.536360567668,
@@ -102,6 +124,8 @@
     },
     {
       "id": "tmoivdbs7",
+      "chapterId": "n51",
+      "anchorId": "n52",
       "text": "Started with the basic bouncing ball example from the book. \n\nExperimented with systems with gravity and without. ",
       "x": -202.56108080165998,
       "y": 3953.2110285525127,
@@ -111,6 +135,8 @@
     },
     {
       "id": "tmoivgkt9",
+      "chapterId": "n51",
+      "anchorId": "n86",
       "text": "Explored methods to smoothen motion. Created a ball class that follows the cursor",
       "x": 360.31718798861084,
       "y": 4592.557206395567,
@@ -120,6 +146,8 @@
     },
     {
       "id": "tmoivj00m",
+      "chapterId": "n51",
+      "anchorId": "n89",
       "text": "I tried out different ways in which the ways in which the \"following\" object could render. \n",
       "x": 656.2809646753008,
       "y": 4493.926658665753,
@@ -129,6 +157,8 @@
     },
     {
       "id": "tmoivlr9s",
+      "chapterId": "n51",
+      "anchorId": "n67",
       "text": "I also turn to grids whenever I’m lacking inspiration. For this implementation, I abstracted the Ball class so that it could operate within a Cell class.",
       "x": 371.8617337168231,
       "y": 3285.829575315479,
@@ -138,6 +168,8 @@
     },
     {
       "id": "tmoivo57d",
+      "chapterId": "n51",
+      "anchorId": "n76",
       "text": "Experimented with offset of position and randomization of inital state of each cell",
       "x": 647.284127956744,
       "y": 3019.687059010272,
@@ -147,6 +179,8 @@
     },
     {
       "id": "tmoivy75y",
+      "chapterId": "n51",
+      "anchorId": "n60",
       "text": "What if the cell class itself became a perlin walker? \n\nexperimented with the cell class to create some interesting effects. Very paintbrush like",
       "x": 656.9140456382999,
       "y": 3847.5497765634627,
@@ -156,6 +190,8 @@
     },
     {
       "id": "tmrtaqt4b",
+      "chapterId": "n51",
+      "anchorId": "n238",
       "text": "Blur just makes everthing more intersting. A very water shader-esque outcome",
       "x": 927.3466644900154,
       "y": 2958.3713336881724,
@@ -165,6 +201,8 @@
     },
     {
       "id": "tw3forcesintro",
+      "chapterId": "n95",
+      "anchorId": "n95",
       "text": "This week I explored forces as vectors: quantities with both direction and magnitude. Making the vectors visible helped me understand how acceleration changes a mover's velocity over time.",
       "x": -114.93707378832477,
       "y": 5604.106041007733,
@@ -174,6 +212,8 @@
     },
     {
       "id": "tw3moverclass",
+      "chapterId": "n95",
+      "anchorId": "n97",
       "text": "I built a reusable Mover class around position, velocity, and acceleration. Separating this logic made it much easier to apply the same forces to one object or an entire system of movers.",
       "x": 108,
       "y": 5390,
@@ -183,6 +223,8 @@
     },
     {
       "id": "tw3flowfield",
+      "chapterId": "n95",
+      "anchorId": "n100",
       "text": "I converted Perlin noise into angles, then used those angles to build a vector field. The continuous noise creates a flow that feels organic while still giving every point in the grid a clear direction.",
       "x": 385.2555982824907,
       "y": 6092.797181238417,
@@ -192,6 +234,8 @@
     },
     {
       "id": "tw3fieldfollow",
+      "chapterId": "n95",
+      "anchorId": "n101",
       "text": "The movers sample the vector beneath them and apply it as a force. Their paths reveal the invisible field, turning a grid of arrows into a moving particle system.",
       "x": 648,
       "y": 6060,
@@ -201,6 +245,8 @@
     },
     {
       "id": "tw3separation",
+      "chapterId": "n95",
+      "anchorId": "n106",
       "text": "When many movers followed the same field they began to clump together. I added a short-range separation force so nearby particles push away from one another while continuing to follow the larger flow.",
       "x": 918,
       "y": 6655,
@@ -210,6 +256,8 @@
     },
     {
       "id": "tw4oscillationintro",
+      "chapterId": "n135",
+      "anchorId": "n135",
       "text": "For oscillation, I wanted to move beyond drawing a single sine wave. I used periodic values as controls that could drive position, rotation, scale, and color across a larger composition.",
       "x": -174.57251237131936,
       "y": 7917.228291251924,
@@ -219,6 +267,8 @@
     },
     {
       "id": "tw4tileclass",
+      "chapterId": "n135",
+      "anchorId": "n136",
       "text": "I started by creating a Tile class that could contain a small animation. This gave me one reusable unit to repeat, offset, and combine without rewriting the drawing logic.",
       "x": 108,
       "y": 7440,
@@ -228,6 +278,8 @@
     },
     {
       "id": "tw4phaseoffsets",
+      "chapterId": "n135",
+      "anchorId": "n176",
       "text": "Once the tiles were arranged in a grid, I offset the phase of each cell. A small change in timing creates waves that travel horizontally, diagonally, or outward from the center.",
       "x": 108,
       "y": 8160,
@@ -237,6 +289,8 @@
     },
     {
       "id": "tw4radial",
+      "chapterId": "n135",
+      "anchorId": "n180",
       "text": "The radial offset was especially interesting because distance from the center became a timing value. The grid stopped reading as separate cells and began behaving like one surface.",
       "x": 375,
       "y": 8460,
@@ -246,6 +300,8 @@
     },
     {
       "id": "tw4tilelogic",
+      "chapterId": "n135",
+      "anchorId": "n184",
       "text": "I moved the oscillation logic into each tile so that position, rotation, and shape could be varied independently. This made the later experiments much easier to compose.",
       "x": 645,
       "y": 7970,
@@ -255,6 +311,8 @@
     },
     {
       "id": "tw4composition",
+      "chapterId": "n135",
+      "anchorId": "n199",
       "text": "The final compositions combine several simple periodic systems. I explored polygons, lava-lamp-like motion, and color changes to see how far the same oscillation structure could stretch visually.",
       "x": 915,
       "y": 8310,
@@ -264,6 +322,8 @@
     },
     {
       "id": "tw5particlesintro",
+      "chapterId": "n201",
+      "anchorId": "n201",
       "text": "Particle systems shifted my focus from controlling one object to designing rules for a population. The individual particles are simple; the visual complexity comes from emission, lifespan, forces, and accumulation.",
       "x": -249.67447916666666,
       "y": 9478.780381944445,
@@ -273,6 +333,8 @@
     },
     {
       "id": "tw5emitter",
+      "chapterId": "n201",
+      "anchorId": "n204",
       "text": "I separated the system into Particle and Emitter classes. The emitter manages when and where particles are born, while each particle carries its own motion and lifespan.",
       "x": 114.86631944444444,
       "y": 9358.971354166666,
@@ -282,6 +344,8 @@
     },
     {
       "id": "tw5lifespan",
+      "chapterId": "n201",
+      "anchorId": "n375",
       "text": "Extending particle lifespan made the flow field easier to read because each path remained visible for longer. It also made performance and cleanup more important as the population grew.",
       "x": 108,
       "y": 9960,
@@ -291,6 +355,8 @@
     },
     {
       "id": "tw5spatialhash",
+      "chapterId": "n201",
+      "anchorId": "n378",
       "text": "A direct anti-clumping check compares every particle with every other particle and quickly becomes expensive. I introduced spatial hashing so each particle only checks nearby grid cells.",
       "x": 376.4583333333333,
       "y": 9503.663194444445,
@@ -300,6 +366,8 @@
     },
     {
       "id": "tw5walkingemitters",
+      "chapterId": "n201",
+      "anchorId": "n380",
       "text": "I turned the emitter itself into a Perlin walker. The source now drifts through the canvas, and using multiple walkers creates overlapping streams instead of a single fixed fountain.",
       "x": 645,
       "y": 9580,
@@ -309,6 +377,8 @@
     },
     {
       "id": "tw5palette",
+      "chapterId": "n201",
+      "anchorId": "n389",
       "text": "Random color created energy but very little cohesion. Fixing a palette gave the system a stronger identity while still allowing variation at the moment each particle is emitted.",
       "x": 645,
       "y": 9940,
@@ -318,6 +388,8 @@
     },
     {
       "id": "tw5blurcamera",
+      "chapterId": "n201",
+      "anchorId": "n413",
       "text": "Blur and translucent trails turn particle movement into texture. I eventually connected the system to camera input, letting live sampled colors enter the same force-based drawing process.",
       "x": 915,
       "y": 10010,
@@ -327,6 +399,8 @@
     },
     {
       "id": "tw6lsystems",
+      "chapterId": "n202",
+      "anchorId": "n205",
       "text": "My first L-system uses a short grammar to replace symbols over multiple generations. Angle, segment length, and generation depth become compact controls for surprisingly complex branching structures.",
       "x": 108,
       "y": 10680,
@@ -336,6 +410,8 @@
     },
     {
       "id": "tw6linteraction",
+      "chapterId": "n202",
+      "anchorId": "n228",
       "text": "Mapping the mouse and sine functions to angle and length made the grammar feel less static. The underlying rules stay the same while the rendered structure continuously changes character.",
       "x": 375,
       "y": 10870,
@@ -345,6 +421,8 @@
     },
     {
       "id": "tw6bamboo",
+      "chapterId": "n202",
+      "anchorId": "n345",
       "text": "I adapted the L-system into bamboo by separating the fixed stem from generative leaves. This was an exercise in using formal rules toward a recognizable visual subject rather than pure abstraction.",
       "x": 645,
       "y": 11680,
@@ -354,6 +432,8 @@
     },
     {
       "id": "tw6recursiveframes",
+      "chapterId": "n202",
+      "anchorId": "n252",
       "text": "For the recursive drawing tool, each frame can contain shapes and render other frames. The frame becomes both a composition boundary and a reusable instruction inside a deeper render pass.",
       "x": 335.65625,
       "y": 12735.9375,
@@ -363,6 +443,8 @@
     },
     {
       "id": "tw6recursiontool",
+      "chapterId": "n202",
+      "anchorId": "n265",
       "text": "As the recursive frame experiment grew, I added multiple frames, a better brush, undo, hideable controls, and saved configuration. The sketch gradually became a small drawing tool.",
       "x": 915,
       "y": 12570,
@@ -372,6 +454,8 @@
     },
     {
       "id": "tw6chaosgame",
+      "chapterId": "n202",
+      "anchorId": "n282",
       "text": "The chaos game creates structure by repeatedly moving a point partway toward a randomly selected anchor. Local random choices eventually reveal a stable global form such as the Sierpiński triangle.",
       "x": 108,
       "y": 14820,
@@ -381,6 +465,8 @@
     },
     {
       "id": "tw6chaosrules",
+      "chapterId": "n202",
+      "anchorId": "n287",
       "text": "I varied anchor count, step size, rotation, and selection rules. Restrictions such as not repeating an anchor transform the attractor, showing how small rule changes reshape the entire system.",
       "x": 595.0669642857143,
       "y": 15225.479910714286,
@@ -390,6 +476,8 @@
     },
     {
       "id": "tw6mandelbrot",
+      "chapterId": "n202",
+      "anchorId": "n311",
       "text": "Rendering the Mandelbrot set began with mapping pixels onto the complex plane. Each pixel records whether repeated iteration escapes, translating an invisible mathematical process into an image.",
       "x": 375,
       "y": 16570,
@@ -399,6 +487,8 @@
     },
     {
       "id": "tw6mandelbrotcolor",
+      "chapterId": "n202",
+      "anchorId": "n320",
       "text": "I added smooth coloring, zoom, adaptive iteration counts, and saved render settings. Color is based on escape behavior, so the palette exposes subtle differences around the set's boundary.",
       "x": 1185,
       "y": 16920,
@@ -408,6 +498,8 @@
     },
     {
       "id": "tmidemergenceintro",
+      "chapterId": "n203",
+      "anchorId": "n203",
       "text": "For the midterm I explored emergence through Conway's Game of Life. Each cell follows a tiny local rule, yet the grid produces motion, repetition, growth, and collapse without a central controller.",
       "x": -192.99107142857142,
       "y": 17848.582589285714,
@@ -417,6 +509,8 @@
     },
     {
       "id": "tmidcellgrid",
+      "chapterId": "n203",
+      "anchorId": "n207",
       "text": "I began with a Cell class and then organized the cells into a grid. Keeping state inside each cell made the larger simulation easier to update and render consistently.",
       "x": 108,
       "y": 17820,
@@ -426,6 +520,8 @@
     },
     {
       "id": "tmidrules",
+      "chapterId": "n203",
+      "anchorId": "n211",
       "text": "Every generation is calculated from the eight neighboring cells. Birth, survival, and death are simple Boolean decisions, but they create patterns that appear almost intentional.",
       "x": 375,
       "y": 18150,
@@ -435,6 +531,8 @@
     },
     {
       "id": "tmidinteraction",
+      "chapterId": "n203",
+      "anchorId": "n209",
       "text": "Mouse interaction lets me activate cells and interrupt the simulation's current state. Instead of only observing emergence, I can seed a pattern and watch how the system responds.",
       "x": 645,
       "y": 17820,
@@ -444,6 +542,8 @@
     },
     {
       "id": "tmidvisuals",
+      "chapterId": "n203",
+      "anchorId": "n219",
       "text": "After the rules were working, I explored color, glyphs, neon, sound reactivity, and a blood-cell variation. The same cellular logic can support many different visual identities.",
       "x": 915,
       "y": 18300,
