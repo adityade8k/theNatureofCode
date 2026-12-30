@@ -1,16 +1,18 @@
-import {$,el,button,svg,position,size,plainNote,richNote} from './ui.js';
+import {$,el,button,svg,position,size,plainNote,richNote,icon,renderIcons} from './ui.js';
 import {filesFor,mountSketch} from './runner.js';
 import {openWorkbench} from './workbench.js';
-import {layoutProcessMap,layoutProcessItems,processWire,previewGuide} from './process-map.js';
+import {layoutProcessMap,layoutProcessItems,annotationWidth,processWire,previewGuide} from './process-map.js';
 
-import { addChapter, addSketch, deleteSketch, setFeatured } from './archive.js';
+import {formatText,formattingControls,layoutCover} from './typography.js';
+import { coverId, addChapter, addSketch, deleteSketch, setFeatured } from './archive.js';
 import { openNotebook, uploadCanvasImage } from './store.js';
 import { CANVAS_INTRO_CONFIG } from '../config.js';
 
+renderIcons();
 const author=document.body.dataset.notebookMode==='editor';
 document.body.classList.toggle('author',author);
 const vp=$('#viewport'), canvas=$('#canvas'), plane=$('#plane'), cover=$('#cover'), info=$('#info');
-const root=document.documentElement, chapterPicker=$('#target-chapter'), deleteDialog=$('#delete-dialog');
+const root=document.documentElement, sectionName=$('#current-section'), deleteDialog=$('#delete-dialog');
 const leftPanRoom=24; // Screen pixels from the opening position to the native scroll limit.
 let store, book, selected=null, activeChapter=null, zoom=1;
 let nodes=new Map(), owners=new Map(), wires=[], tiles=[], parts=new Map();
@@ -21,7 +23,6 @@ let viewFrame=0;
 let baseFit=1, scale=1, planeWidth=0, planeHeight=0, referenceWidth=1;
 let renderedCompact=false, renderedViewportWidth=0, lastDockTop=null;
 const minNoteWidth=96;
-const isNarrow=()=>matchMedia('(max-width:610px)').matches;
 const compactMap=()=>vp.clientWidth<=700;
 const whenMotionOK=()=>!matchMedia('(prefers-reduced-motion: reduce)').matches;
 const safeId=()=> 'n'+crypto.randomUUID();
@@ -30,10 +31,19 @@ async function save(key,update,topology=false,thumbnail=null){
   await store.change(key,update,topology,thumbnail);
   const chapterId=activeChapter?.id;
   book=store.view();
-  activeChapter=book.chapters.find(ch=>ch.id===chapterId)||book.chapters[0];
+  activeChapter=book.chapters.find(ch=>ch.id===chapterId)||book.cover;
   renderAll();
 }
 function saveItem(ch,item,fields){
+  if(item.field){
+    return save('sketches',raw=>{
+      const meta=raw.notebook??={};
+      const styles=meta.styles??={};
+      const {text,...style}=fields;
+      if(text!==undefined)meta[item.field]=text;
+      styles[item.field]={...styles[item.field],...style};
+    });
+  }
   const image=item.type==='image',key=image?'images':'notes',list=image?'images':'textBoxes';
   return save(key,raw=>{
     const record=raw[list].find(i=>i.id===item.id);
@@ -87,21 +97,33 @@ function miniMap(chapter){
   return map;
 }
 function chaptersDialog(){
-  const list=el('div');
-  for(const ch of book.chapters){
-    const row=button('',()=>{info.close();jumpChapter(ch)},'index-row'),name=el('span');
-    name.append(el('small','',ch.label),el('strong','',ch.title));row.append(miniMap(ch),name,el('span','',ch.nodes.length+' sketches'));list.append(row);
+  const list=el('div','chapter-list');
+  if(author){
+    const create=button('',()=>{info.close();newChapter()},'tool new-chapter');
+    create.append(icon('Plus'),'New chapter');list.append(create);
   }
-  const foot=el('div','index-foot');foot.append(button('Notebook cover',()=>{info.close();goCover()}));
-  if(author)foot.append(button('New chapter',()=>{info.close();queueMicrotask(newChapter)},'primary'));
-  list.append(foot);showInfo('Chapters',list);
+  for(const ch of [book.cover,...book.chapters]){
+    const isCover=ch===book.cover;
+    const row=button('',()=>{info.close();jumpChapter(ch)},'index-row'),name=el('span');
+    if(isCover)name.append(el('strong','',ch.title));
+    else name.append(el('small','',ch.label),el('strong','',ch.title));
+    const count=el('span','',isCover?'':ch.nodes.length+(ch.nodes.length===1?' sketch':' sketches'));
+    if(activeChapter===ch){
+      row.setAttribute('aria-current','location');
+      count.append(icon('Check'));
+    }
+    row.append(isCover?icon('FileText'):miniMap(ch),name,count);
+    list.append(row);
+  }
+  showInfo('Chapters',list);
 }
 function goCover(){
   if(!book)return;
   if(placement)cancelPlacement();
-  vp.scrollTo({left:leftPanRoom,top:0,behavior:'instant'});clearTraceLock();updateDock(book.chapters[0]);
+  vp.scrollTo({left:leftPanRoom,top:0,behavior:'instant'});clearTraceLock();updateDock(book.cover);
 }
 function jumpChapter(ch){
+  if(ch===book.cover)return goCover();
   const part=parts.get(ch.id);
   if(!part)return;
   if(placement && placement.chapter!==ch)cancelPlacement();
@@ -122,7 +144,9 @@ function applyTransform(){
   plane.style.transform='scale('+scale+')';
   size(canvas,leftPanRoom+Math.max(vp.clientWidth,planeWidth*scale),Math.max(vp.clientHeight,planeHeight*scale));
   root.style.setProperty('--action-scale',String(Math.min(1.5,1/scale)));
-  $('#zoom-fit').title='Fit the current chapter to the canvas · '+Math.round(zoom*100)+'%';
+  $('#zoom-value').textContent=Math.round(zoom*100)+'%';
+  $('#zoom-in').disabled=zoom>=1.8;
+  $('#zoom-out').disabled=zoom<=.14;
 }
 function setZoom(next,anchor=null){
   const value=Math.min(1.8,Math.max(.14,Math.round(next*100)/100));
@@ -138,11 +162,12 @@ function applySizing(){
   baseFit=Math.min(1.06,Math.max(compact?.7:.80,(vp.clientWidth-2*gutter)/referenceWidth));
   const openingWidth=vp.clientWidth/baseFit;
   const padding=compact?4:18;
-  const firstMap=parts.values().next().value?.process;
+  const firstMap=parts.get(book.chapters[0]?.id)?.process;
   const labelInset=firstMap?.grid.left??gutter;
   const coverLeft=padding+labelInset;
   position(cover,coverLeft,compact?20:30);
   cover.style.width=Math.max(220,Math.min(1280,openingWidth-coverLeft-padding-gutter))+'px';
+  sizeCover(cover.clientWidth,compact);
   let y=cover.offsetTop+cover.offsetHeight+(compact?29:40);
   let right=cover.offsetLeft+cover.offsetWidth;
   let firstTileY;
@@ -171,28 +196,39 @@ function applySizing(){
   size(plane,planeWidth,planeHeight);applyTransform();
 }
 function fitWidth(){
-  const p=parts.get((activeChapter||book?.chapters[0])?.id);
-  if(!p)return;
-  const onCover=vp.scrollTop<parts.get(book.chapters[0].id).y*scale-20;
-  setZoom(Math.min(1.6,vp.clientWidth/((p.process.width+2*p.x)*baseFit)));
-  if(onCover)goCover();
-  else vp.scrollTo({left:leftPanRoom,top:vp.scrollTop,behavior:'instant'});
+  if(!book)return;
+  const section=activeChapter??book.cover;
+  const p=parts.get(section.id);
+  const width=section===book.cover?cover.offsetLeft*2+cover.offsetWidth:p.process.width+2*p.x;
+  const y=vp.scrollTop/scale;
+  setZoom(Math.min(1.6,Math.floor(100*vp.clientWidth/(width*baseFit))/100));
+  vp.scrollTo({left:leftPanRoom,top:y*scale,behavior:'instant'});
+  updateDock(section);
 }
 function updateDock(target=null){
   if(!book)return;
   const top=vp.scrollTop;
   if(target)activeChapter=target;
   else if(!activeChapter || top!==lastDockTop){
-    const y=(top+Math.min(180,vp.clientHeight*.32))/scale;
-    activeChapter=book.chapters[0];
-    for(const ch of book.chapters){
-      if(parts.get(ch.id)?.y<=y)activeChapter=ch;else break;
+    activeChapter=book.cover;
+    if(top>0){
+      const y=(top+Math.min(110,vp.clientHeight*.2))/scale;
+      for(const ch of book.chapters){
+        if(parts.get(ch.id)?.y<=y)activeChapter=ch;else break;
+      }
+      if(top+vp.clientHeight>=vp.scrollHeight-1 && book.chapters.length)activeChapter=book.chapters.at(-1);
     }
-    if(top>0 && top+vp.clientHeight>=vp.scrollHeight-1)activeChapter=book.chapters.at(-1);
   }
   lastDockTop=top;
-  for(const id of ['#add-text','#add-image'])$(id).disabled=!activeChapter;
-  if(author && activeChapter && chapterPicker.value!==activeChapter.id)chapterPicker.value=activeChapter.id;
+  const name=activeChapter.title;
+  if(sectionName.textContent!==name || !$('#index-button').title){
+    sectionName.textContent=name;
+    $('#index-button').setAttribute('aria-label','Chapters, current section '+name);
+    $('#index-button').title='Switch section · '+name;
+    for(const [id,label] of [['#add-text','text'],['#add-image','image']]){
+      $(id).title='Add '+label+' to '+name;
+    }
+  }
   alignTileActions();
 }
 vp.addEventListener('scroll',()=>{if(!viewFrame)viewFrame=requestAnimationFrame(()=>{viewFrame=0;updateDock()})},{passive:true});
@@ -203,8 +239,8 @@ vp.addEventListener('wheel',e=>{
 window.addEventListener('resize',()=>{
   if(!book || !parts.size)return;
   const current=activeChapter,p=parts.get(current?.id);
-  const onCover=vp.scrollTop<parts.get(book.chapters[0].id).y*scale-20;
-  const fraction=p?Math.max(0,Math.min(1,(vp.scrollTop/scale-p.y)/p.height)):0;
+  const onCover=current===book.cover;
+  const fraction=p&&!onCover?Math.max(0,Math.min(1,(vp.scrollTop/scale-p.y)/p.height)):0;
   if(renderedCompact!==compactMap() || (renderedCompact && renderedViewportWidth!==vp.clientWidth))renderAll();
   else applySizing();
   if(onCover)goCover();
@@ -228,6 +264,9 @@ function setTrace(id){
     t.element.classList.toggle('on-path',keep);
     t.element.classList.toggle('trace-target',t.id===id);
     if(t.badge&&keep)t.badge.textContent='Step '+at.get(t.id);
+  }
+  for(const note of plane.querySelectorAll('[data-note-anchor]')){
+    note.classList.toggle('on-path',at.has(note.dataset.noteAnchor));
   }
   for(const w of wires){
     const keep=at.has(w.from)&&at.has(w.to);
@@ -287,7 +326,7 @@ function artTile(n,type,marked=false){
   else pic.append(el('span','empty-thumbnail','p5.js'));
   const caption=el('span','card-title');
   if(featured){
-    const star=el('span','sketch-star','✦');star.setAttribute('aria-hidden','true');caption.append(star);
+    const star=icon('Star');star.classList.add('sketch-star');caption.append(star);
   }
   caption.append(document.createTextNode(n.title));
   b.append(pic,caption);
@@ -305,9 +344,7 @@ function deleteButton(action,label='Delete'){
   const remove=button('',action,'tile-action delete-action');
   remove.setAttribute('aria-label',label);
   remove.setAttribute('aria-haspopup','dialog');
-  const bin=svg('svg',{viewBox:'0 0 16 16','aria-hidden':'true'});
-  bin.append(svg('path',{d:'M2.5 4.5h11M6 4.5V2.7h4v1.8M4 4.5l.6 8.4c0 .5.4.8.9.8h5c.5 0 .9-.3.9-.8l.6-8.4M6.6 6.8l.2 4.6m2.6-4.6-.2 4.6'}));
-  remove.append(bin,el('span','action-label','Delete'));
+  remove.append(icon('Trash2'),el('span','action-label','Delete'));
   return remove;
 }
 
@@ -319,18 +356,14 @@ function tileActions(chapter,node){
   if(canAddNextStep(chapter,node)){
     const advance = button('',() => createChild(chapter,node,'continue'),'tile-action next-action');
     advance.title = 'Continue this thread with a copy of this sketch';
-    const plus = svg('svg',{viewBox:'0 0 16 16','aria-hidden':'true'});
-    plus.append(svg('path',{d:'M8 3v10M3 8h10'}));
-    advance.append(plus,el('span','action-label','Add next step'));
+    advance.append(icon('Plus'),el('span','action-label','Add next step'));
     group.append(advance);
   }
 
   const branch = button('',() => createChild(chapter,node,'branch'),'tile-action branch-action');
   branch.title = 'Explore a different direction with a copy of this sketch';
   branch.setAttribute('aria-label','Start a branch');
-  const fork = svg('svg',{viewBox:'0 0 16 16','aria-hidden':'true'});
-  fork.append(svg('path',{d:'M4 2v12M4 10h3a5 5 0 0 0 5-5V3'}),svg('circle',{cx:12,cy:3,r:1.25}));
-  branch.append(fork,el('span','action-label','Start a branch'));
+  branch.append(icon('GitBranch'),el('span','action-label','Start a branch'));
   group.append(branch,deleteButton(()=>confirmDeleteSketch(chapter,node)));
   return group;
 }
@@ -338,9 +371,10 @@ function tileActions(chapter,node){
 function mapTile(chapter,node,card,spot){
   const wrap = el('div','map-tile');
   position(wrap,spot.x,spot.y);size(wrap,spot.width,spot.height);
-  const toggle=button('⋯',()=>{
+  const toggle=button('',()=>{
     if(selected===node.id)clearSelection();else selectNode(node.id);
   },'action-toggle');
+  toggle.append(icon('Ellipsis'));
   toggle.setAttribute('aria-label','Branch actions for '+node.title);
   toggle.setAttribute('aria-expanded','false');
   wrap.append(card,toggle,tileActions(chapter,node));
@@ -360,8 +394,46 @@ function mapTile(chapter,node,card,spot){
   return wrap;
 }
 function renderCover(){
-  $('#title').textContent=book.title;
-  $('#intro').textContent=book.description;document.title=book.title+' · BranchNotebook';
+  document.title=book.title+' · BranchNotebook';
+  const title=el('h1'),body=el('div','cover-content');
+  title.id='title';
+  cover.replaceChildren(title,body);
+  parts.set(coverId,{section:cover,shell:cover,world:body,title,
+    process:{vertical:renderedCompact,entries:[]}});
+}
+function sizeCover(width,compact){
+  const ch=book.cover,{world,title}=parts.get(coverId);
+  function block(field){
+    return {...ch.styles[field],field,id:'cover-'+field,type:'note',text:book[field]};
+  }
+  const heading=block('title'),titleWidth=Math.min(width,heading.textWidth??width);
+  const titleBox=annotation(ch,heading,titleWidth,width);
+  titleBox.style.width=titleWidth+'px';
+  title.replaceChildren(titleBox);
+  const items=[block('byline'),block('description'),...ch.items].map(source=>{
+    const image=source.type==='image';
+    const fallback=source.field==='byline'?(compact?width:Math.min(250,Math.round(width*.24)-20)):
+      source.field==='description'?Math.min(585,compact?width:width*.72):320;
+    const w=Math.min(width,Math.max(minNoteWidth,source.textWidth??fallback));
+    const element=annotation(ch,source,w,width);
+    element.style.width=w+'px';
+    if(image)element.style.height=Math.round(w*source.height/source.width)+'px';
+    return {source,element,width:w};
+  });
+  world.replaceChildren(...items.map(item=>item.element));
+  for(const item of items)item.height=item.element.offsetHeight;
+  world.style.height=layoutCover(items,width,compact)+'px';
+  for(const item of items)position(item.element,item.x,item.y);
+}
+function editHeading(ch){
+  formDialog('Edit chapter',[
+    {key:'title',label:'Chapter title',value:ch.title,required:true,max:95,format:'heading',style:ch.headingStyle},
+    {key:'label',label:'Week or chapter label',value:ch.label,required:true,max:45}
+  ],'Save chapter',values=>save('sketches',raw=>{
+    const root=raw.nodes[ch.id];
+    root.title=values.label+': '+values.title;
+    root.headingStyle=values.style;
+  }));
 }
 function processTile(entry){
   const card=artTile(entry.node,'node',entry.featured);
@@ -405,7 +477,16 @@ function renderChapter(ch){
   section.id='chapter-'+ch.id;section.setAttribute('role','region');section.setAttribute('aria-label',ch.label+' '+ch.title);
   const head=el('div','chapter-head'),meta=el('div','chapter-meta');
   meta.append(el('span','week-label',ch.label),el('span','count-label',ch.nodes.length+(ch.nodes.length===1?' sketch':' sketches')));
-  head.append(meta,el('h2','chapter-name',ch.title));
+  const heading=el('h2','chapter-name',ch.title);
+  formatText(heading,ch.headingStyle,'heading');
+  head.append(meta,heading);
+  if(author){
+    const edit=button('',()=>editHeading(ch),'heading-edit');
+    edit.setAttribute('aria-label','Edit chapter '+ch.title);
+    edit.title='Edit chapter title and label';
+    edit.append(icon('Pencil'));
+    head.append(edit);
+  }
   const shell=el('div','stage-shell process-shell'+(process.vertical?' compact-process':'')),world=el('div','world');
   const wireLayer=svg('svg',{class:'wires','aria-hidden':'true'});
   const defs=svg('defs');markArrow(defs,'tip-'+ch.id,'var(--wire)',1.55);markArrow(defs,'lit-'+ch.id,'var(--body)','var(--trace-width)');wireLayer.append(defs);
@@ -428,23 +509,26 @@ function renderChapter(ch){
   if(placement?.chapter===ch)shell.classList.add('place-target');
   if(!process.entries.length){
     const first=button('Add first sketch',()=>addFirst(ch),'primary first-sketch');
+    first.prepend(icon('Plus'));
     position(first,process.grid.left,process.grid.top);world.append(first);
   }
-  shell.addEventListener('click',e=>{
-    if(placement?.chapter!==ch)return;
-    e.preventDefault();e.stopImmediatePropagation();
-    const rect=world.getBoundingClientRect();
-    finishPlacement((e.clientX-rect.left)/scale,(e.clientY-rect.top)/scale);
-  },true);
 }
+plane.addEventListener('click',e=>{
+  if(!placement)return;
+  const {world,shell}=parts.get(placement.chapter.id);
+  if(!shell.contains(e.target))return;
+  e.preventDefault();e.stopImmediatePropagation();
+  const rect=world.getBoundingClientRect();
+  finishPlacement((e.clientX-rect.left)/scale,(e.clientY-rect.top)/scale);
+},true);
 function renderAll(){
   const oldX=parts.size?vp.scrollLeft:leftPanRoom,oldY=vp.scrollTop;
   clearHover();activeTrace=null;document.body.classList.remove('tracing');
-  for(const part of parts.values())part.section.remove();
-  parts=new Map();tiles=[];wires=[];names();renderCover();
-  renderedCompact=compactMap();renderedViewportWidth=vp.clientWidth;
+  for(const part of parts.values())if(part.section!==cover)part.section.remove();
+  parts=new Map();tiles=[];wires=[];names();
+  renderedCompact=compactMap();renderedViewportWidth=vp.clientWidth;renderCover();
   for(const ch of book.chapters)renderChapter(ch);
-  if(author)chapterPicker.replaceChildren(...book.chapters.map(ch=>new Option(ch.title,ch.id)));
+  if(placement)parts.get(placement.chapter.id)?.shell.classList.add('place-target');
   const filled=book.chapters.filter(ch=>ch.nodes.length);
   const opening=renderedCompact?filled:filled.slice(0,1);
   referenceWidth=Math.max(320,...opening.map(ch=>parts.get(ch.id).process.width));
@@ -457,9 +541,8 @@ function placeProcessItems(ch,part){
     map.width-map.grid.left-16;
   const items=ch.items.map(source=>{
     const note=source.type==='note';
-    const span=map.vertical&&!note?1:Math.min(2,map.columns);
-    const gridWidth=map.grid.width+(span-1)*map.grid.pitchX;
-    const width=note && Number.isFinite(source.textWidth) ? Math.max(minNoteWidth,Math.min(source.textWidth,maxNoteWidth)) : gridWidth;
+    const width=note && Number.isFinite(source.textWidth) ?
+      Math.max(minNoteWidth,Math.min(source.textWidth,maxNoteWidth)) : annotationWidth(map,source);
     const element=annotation(ch,source,width,maxNoteWidth);
     element.style.width=width+'px';
     if(!note)element.style.height=Math.round(width*source.height/source.width)+'px';
@@ -468,22 +551,56 @@ function placeProcessItems(ch,part){
   });
   for(const item of items)item.height=item.element.offsetHeight;
   layoutProcessItems(map,items);
-  for(const item of items)position(item.element,item.x,item.y);
+  for(const {element,source,anchor,x,y} of items){
+    position(element,x,y);
+    if(map.byId.has(source.anchorId))element.dataset.noteAnchor=source.anchorId;
+    if(anchor){
+      element.classList.add(y<anchor.y?'above-tile':'below-tile');
+      element.style.setProperty('--anchor-left',(anchor.x-x)+'px');
+      element.style.setProperty('--anchor-width',anchor.thumb+'px');
+    }
+  }
 }
 function annotation(ch,a,width,maxWidth){
   const image=a.type==='image',box=el('div','process-item');
-  const b=button('',null,image?'ref-image':'note-card');
+  const b=a.field&&!author?el('span','note-card'):button('',null,image?'ref-image':'note-card');
+  if(a.field)box.classList.add('cover-'+a.field);
   b.dataset.annotation=a.id;
   if(image){const img=el('img');img.loading='lazy';img.draggable=false;img.alt=a.alt||'Chapter image';img.src=a.src;b.append(img);b.setAttribute('aria-label','Open chapter image')}
-  else{b.textContent=plainNote(a.text);b.setAttribute('aria-label',(author?'Edit chapter text. ':'Read chapter note. ')+b.textContent)}
-  box.append(b);
-  if(author){
-    bindAnnotationDrag(ch,a,box,b);
-    if(!image)box.append(noteWidthHandle(ch,a,box,width,maxWidth));
-    const actions=el('div','annotation-actions');
-    actions.append(deleteButton(()=>confirmDeleteAnnotation(ch,a),image?'Delete image':'Delete text'));
-    box.append(actions);
+  else{
+    b.textContent=plainNote(a.text);
+    if(!a.style && a.field==='byline'){
+      const [name,...lines]=a.text.split('\n');
+      b.replaceChildren(el('strong','',name),...lines.map(line=>el('span','',line)));
+    }
+    if(a.style)formatText(b,a.style,a.field==='title'?'title':'note');
+    if(author||!a.field)b.setAttribute('aria-label',a.field?'Edit '+fieldNames[a.field]:
+      (author?'Edit chapter text. ':'Read chapter note. ')+b.textContent);
+    if(author)b.title=a.field==='title'?'Edit notebook title':'Click to edit · Drag to move';
   }
+  box.append(b);
+  if(!image && !a.field && a.text?.includes('*[')){
+    // Keep links independent of the button that opens or drags the paragraph.
+    const content=richNote(a.text);
+    if(content.querySelector('a')){
+      const copy=el('span','linked-copy');
+      copy.append(content);
+      b.replaceChildren();
+      b.classList.add('linked-note');
+      box.append(copy);
+      if(a.style)formatText(copy,a.style);
+    }
+  }
+  if(author){
+    if(a.field!=='title')bindAnnotationDrag(ch,a,box,b);
+    if(!image)box.append(noteWidthHandle(ch,a,box,width,maxWidth));
+    if(!a.field){
+      const actions=el('div','annotation-actions');
+      actions.append(deleteButton(()=>confirmDeleteAnnotation(ch,a),image?'Delete image':'Delete text'));
+      box.append(actions);
+    }
+  }
+  if(!author&&a.field)return box;
   b.addEventListener('click',e=>{
     e.stopPropagation();if(placement)return;
     if(author&&!image)editNote(ch,a);
@@ -500,7 +617,7 @@ function annotation(ch,a,width,maxWidth){
   return box;
 }
 function annotationButton(ch,id){
-  return parts.get(ch.id).world.querySelector('[data-annotation="'+CSS.escape(id)+'"]');
+  return parts.get(ch.id).section.querySelector('[data-annotation="'+CSS.escape(id)+'"]');
 }
 function pinAnnotation(ch,a,box){
   const profile=parts.get(ch.id).process.vertical?'compact':'wide';
@@ -521,7 +638,8 @@ function bindAnnotationDrag(ch,a,box,b){
     dragged=true;
     const world=parts.get(ch.id).world;
     const x=Math.max(0,Math.min(world.offsetWidth-box.offsetWidth,down.oldX+dx/scale));
-    const y=Math.max(0,Math.min(world.offsetHeight-box.offsetHeight,down.oldY+dy/scale));
+    const movedY=Math.max(0,down.oldY+dy/scale);
+    const y=ch===book.cover?movedY:Math.max(0,Math.min(world.offsetHeight-box.offsetHeight,movedY));
     position(box,x,y);
   });
   b.addEventListener('pointerup',e=>{
@@ -538,7 +656,7 @@ function bindAnnotationDrag(ch,a,box,b){
 function noteWidthHandle(ch,a,box,initialWidth,maxWidth){
   const handle=el('span','note-width-handle');
   handle.tabIndex=0;handle.setAttribute('role','slider');
-  handle.setAttribute('aria-label','Text box width');
+  handle.setAttribute('aria-label',a.field?fieldNames[a.field]+' width':'Text box width');
   handle.setAttribute('aria-valuemin',minNoteWidth);handle.setAttribute('aria-valuemax',maxWidth);
   handle.title='Drag to resize text, or use the left and right arrow keys';
   let drag=null,width=initialWidth;
@@ -549,7 +667,9 @@ function noteWidthHandle(ch,a,box,initialWidth,maxWidth){
   }
   function commit(){
     if(width===initialWidth)return;
-    caught(saveItem(ch,a,{positions:pinAnnotation(ch,a,box),textWidth:width}).then(()=>{
+    const fields={textWidth:width};
+    if(!a.field)fields.positions=pinAnnotation(ch,a,box);
+    caught(saveItem(ch,a,fields).then(()=>{
       annotationButton(ch,a.id)?.parentElement.querySelector('.note-width-handle')?.focus({preventScroll:true});
     }));
   }
@@ -584,6 +704,7 @@ function noteWidthHandle(ch,a,box,initialWidth,maxWidth){
 
 function formDialog(title,fields,submitLabel,submit,leadingAction=null){
   const form=el('form','form'),inputs={};
+  let formatting;
   for(const field of fields){
     const label=el('label','',field.label);
     const input=el(field.long?'textarea':'input');
@@ -592,6 +713,10 @@ function formDialog(title,fields,submitLabel,submit,leadingAction=null){
     input.required=!!field.required;if(field.max)input.maxLength=field.max;
     if(field.placeholder)input.placeholder=field.placeholder;
     label.append(input);form.append(label);inputs[field.key]=input;
+    if(field.format){
+      formatting=formattingControls(input,field.style,field.format);
+      form.append(formatting.group);
+    }
   }
   const foot=el('div','form-foot'),cancel=button('Cancel',()=>info.close(),'bare'),ok=el('button','primary',submitLabel);
   if(leadingAction)foot.append(leadingAction);
@@ -602,17 +727,11 @@ function formDialog(title,fields,submitLabel,submit,leadingAction=null){
       values[k]=input.type==='file'?input.files[0]:input.value.trim();
       if(input.required&&!values[k]){input.setCustomValidity('Enter a value.');input.reportValidity();input.setCustomValidity('');return}
     }
+    if(formatting)values.style=formatting.read();
     info.close();caught(Promise.resolve().then(()=>submit(values)));
   });
   showInfo(title,form);
   Object.values(inputs)[0]?.focus({preventScroll:true});
-}
-function editBook(){
-  if(!author)return;
-  formDialog('Notebook details',[{key:'title',label:'Notebook title',value:book.title,required:true,max:110},{key:'description',label:'Short description',value:book.description,long:true,max:650}],'Save details',async v=>{
-    await save('sketches',raw=>{raw.notebook={...raw.notebook,title:v.title,description:v.description}});
-    toast('Notebook details saved');
-  });
 }
 function newChapter(){
   if(!author)return;
@@ -627,7 +746,7 @@ function newChapter(){
 function sketchForm(heading,suggestedTitle,create){
   formDialog(heading,[
     {key:'title',label:'Sketch title',value:suggestedTitle,placeholder:'e.g. First walker',required:true,max:110},
-    {key:'description',label:'Description (optional)',long:true,max:1600}
+    {key:'description',label:'Description',long:true,required:true,max:1600}
   ],'Create sketch',create);
 }
 async function openCreatedSketch(ch,node){
@@ -651,11 +770,11 @@ function newItem(ch,type){
   clearHover();clearSelection();
   const isText=type==='note',label=isText?'text':'image';
   const fields=isText?
-    [{key:'text',label:'Text',long:true,required:true,placeholder:'Write your chapter text…'}]:
+    [{key:'text',label:'Text',long:true,required:true,placeholder:'Write your text…',format:'note'}]:
     [{key:'file',label:'Image file',type:'file',required:true},{key:'alt',label:'Image description',placeholder:'What is in the image?',max:250}];
   formDialog('Add '+label+' to '+ch.title,fields,'Choose position',async values=>{
     if(!isText && !values.file.type.startsWith('image/')){toast('Choose an image file');return}
-    const item=isText?{id:safeId(),type,text:values.text}:{id:safeId(),type,alt:values.alt||values.file.name,src:URL.createObjectURL(values.file),width:220,height:162};
+    const item=isText?{id:safeId(),type,text:values.text,style:values.style}:{id:safeId(),type,alt:values.alt||values.file.name,src:URL.createObjectURL(values.file),width:220,height:162};
     if(!isText){
       const image=new Image();image.src=item.src;
       try {await image.decode();} catch {URL.revokeObjectURL(item.src);throw new Error('This image could not be opened.');}
@@ -669,6 +788,7 @@ function newItem(ch,type){
     clearTimeout(toastTimer);$('#toast').hidden=true;
     document.body.classList.add('placing');part.shell.classList.add('place-target');
     const gesture=matchMedia('(pointer: coarse)').matches?'Tap':'Click';
+    $('#place-center').textContent=ch===book.cover?'Place below':'Place in view';
     $('#place-label').textContent=gesture+' a spot in '+ch.title+' to place your '+label+'.';
     $('#place-bar').hidden=false;$('#place-center').focus({preventScroll:true});
   });
@@ -684,8 +804,9 @@ async function finishPlacement(x,y){
   const current=placement;current.busy=true;
   const {chapter,item}=placement,{process:map,world}=parts.get(chapter.id);
   const profile=map.vertical?'compact':'wide';
-  const left=Math.max(0,Math.min(world.offsetWidth-1,Math.round(x)));
-  const top=Math.max(0,Math.min(world.offsetHeight-1,Math.round(y)));
+  const itemWidth=chapter===book.cover?320:map.grid.width+(map.vertical&&item.type==='image'?0:map.grid.pitchX);
+  const left=Math.max(0,Math.min(world.offsetWidth-itemWidth,Math.round(x)));
+  const top=Math.max(0,Math.round(chapter===book.cover?y:Math.min(world.offsetHeight-1,y)));
   item.positions={[profile]:{x:left,y:top,keepSpace:false}};
   let closest=Infinity,index=0;
   map.entries.forEach((entry,i)=>{
@@ -699,7 +820,7 @@ async function finishPlacement(x,y){
     const record={...item,chapterId:chapter.id,x:left,y:top};
     delete record.type;
     if(image)record.src=current.path;
-    else {record.width=220;record.height=96;record.fontSize=14;}
+    else {record.width=220;record.height=96;record.fontSize=item.style.size||16;}
     await save(image?'images':'notes',raw=>{raw[image?'images':'textBoxes'].push(record)});
     if(placement===current)cancelPlacement();
     annotationButton(chapter,item.id)?.focus({preventScroll:true});
@@ -710,14 +831,21 @@ async function finishPlacement(x,y){
 $('#cancel-place').onclick=()=>cancelPlacement(true);
 $('#place-center').onclick=()=>{
   if(!placement)return;const p=parts.get(placement.chapter.id),r=p.world.getBoundingClientRect(),v=vp.getBoundingClientRect();
+  // The title page has no empty sketch grid. Append below its last block.
+  if(placement.chapter===book.cover)return finishPlacement(0,p.world.offsetHeight+18);
   const visibleTop=Math.max(v.top,r.top),visibleBottom=Math.min(v.bottom,r.bottom);
   const y=visibleBottom>visibleTop?((visibleBottom+visibleTop)/2-r.top)/scale:60;
   finishPlacement((v.left+v.width*.42-r.left)/scale,y);
 };
+const fieldNames={title:'notebook title',byline:'byline',description:'introduction'};
 function editNote(ch,a){
-  formDialog('Edit text in '+ch.title,[{key:'text',label:'Text',value:a.text,long:true,required:true}],'Save text',v=>{
-    return saveItem(ch,a,{text:v.text}).then(()=>toast('Text updated'));
-  },deleteButton(()=>confirmDeleteAnnotation(ch,a),'Delete text'));
+  const heading=a.field==='title';
+  const label=a.field?fieldNames[a.field]:'text';
+  const field={key:'text',label:label.charAt(0).toUpperCase()+label.slice(1),value:a.text,
+    long:!heading,required:true,format:heading?'title':'note',style:a.style};
+  formDialog('Edit '+label,[field],'Save changes',values=>{
+    return saveItem(ch,a,values).then(()=>toast('Text updated'));
+  },a.field?null:deleteButton(()=>confirmDeleteAnnotation(ch,a),'Delete text'));
 }
 function confirmDeleteAnnotation(ch,a){
   if(!author || placement || !ch.items.includes(a))return;
@@ -744,7 +872,13 @@ function alignTileActions(){
   const left=Math.max(view.left+4,Math.min(tile.left,view.left+vp.clientWidth-bar.width-4));
   actions.style.left=(left-tile.left)/scale+'px';
   const bottom=view.top+vp.clientHeight-4;
-  actions.classList.toggle('above',tile.bottom+bar.height>bottom && tile.top-bar.height>=view.top);
+  // Prefer the other side of the tile when this menu would hide a paragraph.
+  const notes=[...wrap.parentElement.querySelectorAll('.process-item')].map(n=>n.getBoundingClientRect());
+  const coversNote=top=>notes.some(n=>left<n.right && left+bar.width>n.left &&
+    top<n.bottom && top+bar.height>n.top);
+  const above=tile.top-bar.height;
+  actions.classList.toggle('above',above>=view.top &&
+    (tile.bottom+bar.height>bottom || (coversNote(tile.bottom) && !coversNote(above))));
 }
 function markSelected(id,on){
   const wrap=parts.get(owners.get(id)?.id)?.canonical.get(id)?.parentElement;
@@ -817,7 +951,7 @@ function openSketch(n,trigger){
       await save('sketches',raw=>{
         const node=raw.nodes[n.id];if(!node)throw new Error('This sketch no longer exists.');
         if(files)node.files=files;
-        if(n.title!==details.title)node.title=details.title;
+        if(n.savedTitle!==details.title)node.title=details.title;
         if(n.description!==details.description)node.description=details.description;
         if(ch && details.featured!==featured)setFeatured(raw,ch.id,n.id,details.featured);
       },false,details.thumbnail?{id:n.id,image:details.thumbnail}:null);
@@ -831,7 +965,7 @@ function openSketch(n,trigger){
     }
   });
 }
-const canvasBackground = '#canvas, #plane, #cover, .chapter, .stage-shell, .world, .wires, .chapter-head';
+const canvasBackground = '#canvas, #plane, #cover, .cover-content, .chapter, .stage-shell, .world, .wires, .chapter-head';
 document.addEventListener('pointermove',event => {
   // Following a step can move the selected tile away from a stationary pointer.
   if(selected && !pan && event.pointerType !== 'touch' && !event.target.closest('.map-tile'))clearSelection();
@@ -860,21 +994,16 @@ for(const event of ['pointerup','pointercancel','lostpointercapture']){
   window.addEventListener(event,e=>{if(pan?.id===e.pointerId)pan=null});
 }
 $('#index-button').onclick=()=>{if(book)chaptersDialog()};
-$('#new-chapter').onclick=newChapter;
-chapterPicker.onchange=()=>{
-  const ch=book.chapters.find(chapter=>chapter.id===chapterPicker.value);
-  if(ch)jumpChapter(ch);
-};
 $('#add-text').onclick=()=>newItem(activeChapter,'note');
 $('#add-image').onclick=()=>newItem(activeChapter,'image');
 $('#home').onclick=e=>{e.preventDefault();goCover()};
-$('#edit-details').onclick=editBook;
 $('#about').onclick=()=>{
   const about=CANVAS_INTRO_CONFIG.about,content=el('div','note-read');
   let text=about.text;
   for(const link of about.links)text=text.replace(link.text,'*'+link.text+'*['+link.href+']');
   content.append(richNote(text));showInfo(about.title,content);
 };
+$('#zoom-value').onclick=()=>setZoom(1);
 $('#zoom-in').onclick=()=>setZoom(zoom*1.25);$('#zoom-out').onclick=()=>setZoom(zoom/1.25);$('#zoom-fit').onclick=fitWidth;
 window.addEventListener('keydown',e=>{
   if(e.key==='Escape'&&!info.open&&!deleteDialog.open&&!$('#sketch').open){
@@ -885,9 +1014,7 @@ async function openCanvas(){
   try{
     store=await openNotebook(author);book=store.view();
     await document.fonts.ready;renderAll();
-    $('#load-status').hidden=true;activeChapter=book.chapters[0];
-    if(isNarrow())goCover();
-    updateDock();
+    $('#load-status').hidden=true;goCover();
   }catch(error){$('#load-status').hidden=false;$('#load-status').textContent=error.message}
 }
 openCanvas();

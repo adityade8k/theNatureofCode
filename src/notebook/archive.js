@@ -4,6 +4,9 @@ import { layoutForest } from '../tree/layout.js';
 import { getStarRootIdForRoot, isStarRootNode } from '../tree/starRoots.js';
 import { layoutProcessMap, removeSketch } from './process-map.js';
 
+// Cover annotations live in the existing collections, outside the sketch tree.
+export const coverId='notebook-cover';
+
 // The original editor stored a thread as a column. The first tile forks from
 // the column's owner; each later tile continues from the one above it.
 export function projectNotebook(sketches, notes, images) {
@@ -11,11 +14,14 @@ export function projectNotebook(sketches, notes, images) {
   const legacy = layoutForest(sketches, { startY: CANVAS_INTRO_CONFIG.treeStartY });
   const chapters = [], byChapter = new Map(), placed = new Set();
   const sectionStarts = [];
+  const meta=sketches.notebook??{};
+  const cover={id:coverId,title:'Title page',items:[],styles:meta.styles??{}};
+  byChapter.set(cover.id,cover);
   const normal = id => nodes[id] && !isStarRootNode(nodes[id], id) &&
     nodes[id].kind !== 'star' && nodes[id].kind !== 'root';
   function tile(id, from, kind, spot) {
     const node = nodes[id], step = node.notebookStep;
-    return { id, title: node.title || 'Untitled sketch', description: node.description || '',
+    return { id, savedTitle:node.title??'', title:node.title?.trim()?node.title:'Untitled sketch', description:node.description||'',
       thumb: node.thumbnailPath || '', files: node.files || {}, from: step ? step.from : from,
       kind: step?.kind || kind, startsThread: !!step?.startsThread, ...spot };
   }
@@ -24,7 +30,7 @@ export function projectNotebook(sketches, notes, images) {
     if (!root || isStarRootNode(root, id)) continue;
     const heading = (root.title || root.label || '').split(/:\s*(.*)/s);
     const chapter = { id, label: heading[1] ? heading[0] : 'Chapter '+(chapters.length+1),
-      title: heading[1] || heading[0] || 'Untitled chapter', nodes: [], heroes: [], items: [] };
+      headingStyle:root.headingStyle, title: heading[1] || heading[0] || 'Untitled chapter', nodes: [], heroes: [], items: [] };
     const visited = new Set(), added = [];
     let firstY = Infinity;
     function visit(owner) {
@@ -75,8 +81,9 @@ export function projectNotebook(sketches, notes, images) {
       ch?.items.push({ ...item, type });
     }
   }
-  return {title:sketches.notebook?.title ?? CANVAS_INTRO_CONFIG.header.text,
-    description:sketches.notebook?.description ?? CANVAS_INTRO_CONFIG.body.text, chapters, unplaced};
+  return {cover, title:meta.title??CANVAS_INTRO_CONFIG.header.text,
+    byline:meta.byline??CANVAS_INTRO_CONFIG.subheader.text,
+    description:meta.description??CANVAS_INTRO_CONFIG.body.text, chapters, unplaced};
 }
 
 function setChildren(node, sets) {

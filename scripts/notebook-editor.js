@@ -88,8 +88,23 @@ app.get(['/','/editor/editor.html'],(req,res)=>{
 });
 app.use(express.static(publicDir,{setHeaders(res){res.set('Access-Control-Allow-Origin','*');}}));
 app.use('/src',express.static(path.join(root,'src')));
-const server=app.listen(port,process.env.NOTEBOOK_HOST || '127.0.0.1',()=>{
-  const address='http://localhost:'+server.address().port;
-  console.log('Viewer '+address+'/');
-  console.log('Editor '+address+'/editor/editor.html');
-});
+// Only the default port can move. Honor explicit PORT settings, including 0.
+function listen(requestedPort) {
+  const server=app.listen(requestedPort,process.env.NOTEBOOK_HOST || '127.0.0.1');
+  server.once('error',error=>{
+    if(error.code==='EADDRINUSE' && !process.env.PORT && requestedPort===3000){
+      console.warn('Port 3000 is busy. Opening the notebook on another local port.');
+      listen(0);
+    } else {
+      mediaServer.close();
+      console.error(error.message);
+      process.exitCode=1;
+    }
+  });
+  server.once('listening',()=>{
+    const address='http://127.0.0.1:'+server.address().port;
+    console.log('Editor '+address+'/editor/editor.html');
+    console.log('Viewer '+address+'/');
+  });
+}
+listen(port);

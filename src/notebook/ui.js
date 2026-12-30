@@ -1,3 +1,4 @@
+import {icons} from './icons.js';
 export const $ = selector => document.querySelector(selector);
 export function el(tag,className,text) {
   const part=document.createElement(tag);
@@ -31,4 +32,14 @@ export function richNote(text) {
     const a=el('a','',found[1]);a.href=found[2];a.target='_blank';a.rel='noopener noreferrer';out.append(a);i=found.index+found[0].length;
   }
   out.append(document.createTextNode(String(text).slice(i)));return out;
+}
+
+export function icon(name) {
+  const image=svg('svg',{class:'icon',viewBox:'0 0 24 24','aria-hidden':'true',
+    fill:'none',stroke:'currentColor','stroke-width':1.8,'stroke-linecap':'round','stroke-linejoin':'round'});
+  for(const [tag,attrs] of icons[name])image.append(svg(tag,attrs));
+  return image;
+}
+export function renderIcons() {
+  for(const target of document.querySelectorAll('[data-icon]'))target.replaceWith(icon(target.dataset.icon));
 }
